@@ -1,18 +1,22 @@
-const BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+import { requestScope } from './requestScope.js';
+const BASE = import.meta.env?.VITE_API_BASE_URL || '/api';
 
-export async function api(path, { method = 'GET', body, form = false } = {}) {
+export async function api(path, { method = 'GET', body, form = false, signal } = {}) {
   const headers = {};
+  const scope = requestScope(signal);
   try {
-    if (method !== 'GET' && navigator.onLine === false) throw new Error('You are offline. Reconnect before confirming this action.');
+    scope.signal.throwIfAborted();
+    if (method !== 'GET' && globalThis.navigator?.onLine === false) throw new Error('You are offline. Reconnect before confirming this action.');
     if (method !== 'GET') {
-      const csrfResponse = await fetch(`${BASE}/auth/csrf`, { credentials: 'include', signal: AbortSignal.timeout(15000) });
+      const csrfResponse = await fetch(`${BASE}/auth/csrf`, { credentials: 'include', signal: scope.signal });
       if (!csrfResponse.ok) throw new Error('Unable to establish a secure session. Please retry.');
       const csrf = await csrfResponse.json();
       headers[csrf.headerName] = csrf.token;
     }
+    scope.signal.throwIfAborted();
     if (body) headers['Content-Type'] = form ? 'application/x-www-form-urlencoded' : 'application/json';
     const response = await fetch(`${BASE}${path}`, {
-      method, credentials: 'include', headers, signal: AbortSignal.timeout(15000),
+      method, credentials: 'include', headers, signal: scope.signal,
       body: body ? form ? new URLSearchParams(body).toString() : JSON.stringify(body) : undefined,
     });
     if (!response.ok) {
@@ -28,5 +32,5 @@ export async function api(path, { method = 'GET', body, form = false } = {}) {
     if (error.name === 'TimeoutError') throw new Error('The server took too long to respond. Please try again.', { cause: error });
     if (error instanceof TypeError) throw new Error('Cannot reach the server. Check your connection and try again.', { cause: error });
     throw error;
-  }
+  } finally { scope.dispose(); }
 }

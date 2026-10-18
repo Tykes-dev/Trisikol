@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import Button from '../components/common/Button';
 import InputField from '../components/common/InputField';
-import logoImage from '../assets/trisikol-logo.png';
+import logoImage from '../assets/trisikol-logo.webp';
 import { roleHome, useAuth } from '../features/auth/AuthContext';
 import { api } from '../services/api';
 

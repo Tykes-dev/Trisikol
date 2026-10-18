@@ -18,6 +18,26 @@
 .passenger-sheet-heading p { margin: 0; color: #80675b; font-size: 12px; }
 .passenger-sheet-content { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
 .passenger-location-fields { display: grid; gap: 12px; }
+.passenger-location-fields > button { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; min-height: 76px; padding: 12px 14px; background: #f8f4f0; border: 1px solid #e8dace; border-radius: 12px; color: #381414; cursor: pointer; font: inherit; }
+.passenger-location-fields > button > span:first-of-type { flex: 1; min-width: 0; }
+.passenger-location-fields strong, .passenger-location-fields small { display: block; overflow-wrap: anywhere; }
+.passenger-location-fields .location-edit { flex: 0 0 auto; font-size: 12px; color: #5c1a1a; }
+.passenger-clear-destination { min-height: 44px; padding: 10px 0; border: 0; background: transparent; color: #5c1a1a; text-decoration: underline; font: inherit; cursor: pointer; }
+.passenger-pin-mode { position: absolute; top: calc(100px + env(safe-area-inset-top, 0px)); z-index: 15; left: 12px; right: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-radius: 12px; background: white; box-shadow: 0 4px 14px rgb(92 26 26 / 20%); }
+.passenger-pin-mode button { min-height: 44px; border: 0; background: transparent; color: #5c1a1a; font: inherit; cursor: pointer; }
+.location-picker button { min-height: 46px; padding: 10px 14px; border: 1px solid #cdb39b; border-radius: 10px; background: white; color: #381414; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+.location-picker-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.location-picker-actions > button { flex: 1; }
+.location-picker input { font-size: 16px; min-height: 46px; }
+.location-privacy { font-size: 12px; color: #80675b; }
+.location-results { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
+.location-results button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+.location-results button[aria-pressed="true"] { border: 2px solid #5c1a1a; background: #faf3eb; }
+.location-results span { display: block; margin-top: 4px; font-size: 12px; color: #80675b; }
+.location-selection { padding: 16px; border: 1px solid #e8dace; background: white; border-radius: 14px; }
+.location-selection h3 { margin-top: 0; }
+.location-picker .location-confirm { display: block; width: 100%; margin-top: 18px; background: #5c1a1a; color: white; }
+.passenger-review { max-width: 540px; margin: auto; }
 .passenger-location-fields label { display: flex; gap: 12px; align-items: center; padding: 10px 14px; background: #f8f4f0; border: 1px solid #e8dace; border-radius: 12px; }
 .passenger-location-fields i { font-size: 22px; color: #5c1a1a; }
 .passenger-location-fields label:last-child i { color: #a47d58; }

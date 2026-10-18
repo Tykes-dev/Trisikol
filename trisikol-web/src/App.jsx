@@ -1,17 +1,20 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import Login from './pages/Login';
-import PassengerHome from './pages/PassengerHome';
-import DriverTerminal from './pages/DriverTerminal';
-import AdminDashboard from './pages/AdminDashboard'; // 1. Imported the new Admin page
+import { lazy, Suspense } from 'react';
 import './styles/global.css';
 import AuthProvider from './features/auth/AuthProvider';
 import ProtectedRoute from './features/auth/ProtectedRoute';
+import AppErrorBoundary from './components/common/AppErrorBoundary';
+
+const Login = lazy(() => import('./pages/Login'));
+const PassengerHome = lazy(() => import('./pages/PassengerHome'));
+const DriverTerminal = lazy(() => import('./pages/DriverTerminal'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 
 function App() {
   return (
-    <BrowserRouter>
+    <AppErrorBoundary><BrowserRouter>
       <AuthProvider>
-      <Routes>
+      <Suspense fallback={<main className="route-loading" role="status">Opening TrisiKol…</main>}><Routes>
         {/* Default route goes to Login */}
         <Route path="/" element={<Navigate to="/login" replace />} />
 
@@ -23,9 +26,9 @@ function App() {
         {/* 2. Added the Admin route */}
         <Route path="/admin" element={<ProtectedRoute role="ADMIN"><AdminDashboard /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
+      </Routes></Suspense>
       </AuthProvider>
-    </BrowserRouter>
+    </BrowserRouter></AppErrorBoundary>
   );
 }
 

@@ -31,7 +31,7 @@ The current milestone is a tested **multi-terminal cash-trip portfolio flow**:
 - Administrator date/TODA-filtered cash analytics with daily/source/TODA breakdowns and snapshot-consistent analytics/trip CSV exports.
 - Local-demo password recovery: expiring one-use codes and old-session revocation. Delivery uses a private local outbox, not SMS.
 
-Verification: 52 backend tests, 27 frontend helper tests, frontend
+Verification: 70 backend tests (including owner recovery and managed test accounts), 27 frontend helper tests, frontend
 lint/build and backend packaging passed. Browser checks covered admin setup,
 passenger booking, driver acceptance/start/completion, fee-free walk-ins, history,
 profile editing, repeat bookings, persisted cash records after restart, and the
@@ -48,6 +48,20 @@ physical-device behavior still need validation.
 See [authentication setup](docs/AUTHENTICATION.md) for startup commands,
 first-admin setup and database options, [testing](docs/TESTING.md) for module
 checks, and [progress](docs/PROGRESS.md) for the remaining work.
+
+For cloud MySQL setup, see the [Aiven connection and desktop testing guide](docs/AIVEN_MYSQL.md).
+The read-only probe is separate from the opt-in application launcher, which
+preflights verified TLS, then runs migrations against Aiven on local API port 8082.
+Use `scripts/start-aiven-backend.ps1 -BootstrapAdmin` and, in a second terminal,
+`scripts/start-aiven-web.ps1` for the isolated cloud-database preview on port 5176.
+The user confirmed the connection probe passed; full cloud application tests and
+public deployment remain pending. This does not transfer existing H2 data.
+
+For forgotten admin credentials and repeatable accounts for all three roles, use
+the [private owner recovery/test-user guide](docs/ACCOUNT_RECOVERY.md).
+`scripts/manage-aiven-accounts.ps1 -Action SetupTestUsers` generates credentials
+only when explicitly run; reruns never silently overwrite existing passwords.
+Writable owner commands apply additive V8 account-registry/audit migrations.
 
 Quick start from the workspace root:
 
@@ -89,3 +103,6 @@ See [recovery implementation, tests and limitations](docs/PASSWORD-RECOVERY.md),
 for the earlier local changes. New module guides:
 [driver UI](docs/DRIVER_MOBILE.md), [receipts](docs/TRIP_RECEIPTS.md) and
 [admin analytics/exports](docs/ADMIN_REPORTS.md), including tests and limitations.
+
+See [cloud E2E, mobile booking and loading checks](docs/CLOUD_E2E_AND_MOBILE.md)
+for the new test runner, current verified/pending checks, private setup steps and performance budgets.

@@ -13,7 +13,7 @@ import ProfileEditor from '../features/auth/ProfileEditor';
 import useNotifications from '../features/notifications/useNotifications';
 import NotificationInbox from '../features/notifications/NotificationInbox';
 import AdminReports from '../features/reports/AdminReports';
-import logo from '../assets/trisikol-logo.png';
+import logo from '../assets/trisikol-logo.webp';
 import '../features/rides/trips.css';
 import './admin.css';
 
@@ -70,7 +70,7 @@ export default function AdminDashboard() {
   const unread = notifications.inbox?.unreadCount || 0;
   const shownDrivers = filterDrivers(drivers, terminals, driverSearch, driverStatus);
   const shownRides = filterRides(rides, rideSearch, rideStatus);
-  const canWrite = !!result.data && !result.error && !mutationBusy;
+  const canWrite = !!result.data && !result.stale && !result.error && !mutationBusy;
   const moreActive = pages.slice(4).some((item) => item.id === tab);
 
   function navigate(id) { setTab(id); setDialog(null); setNotice(''); window.scrollTo(0, 0); }
@@ -107,6 +107,7 @@ export default function AdminDashboard() {
       {result.error && <div className="admin-notice admin-notice--error" role="alert">{result.error} <AdminButton variant="secondary" onClick={result.refresh}>Refresh records</AdminButton></div>}
       {notice && <div className="admin-notice admin-notice--success" role="status">{notice}</div>}
       {!result.data && !result.error && <p role="status">Loading saved records…</p>}
+      {result.data && result.stale && !result.error && <p role="status">Waiting for fresh saved records before making changes…</p>}
 
       {tab === 'Drivers' && result.data && <>
         <div className="admin-stats admin-stats--compact"><AdminMetric label="Total drivers" value={drivers.length} icon="drivers" /><AdminMetric label="Enabled" value={drivers.filter((driver) => driver.vehicle.enabled).length} icon="check" /><AdminMetric label="Suspended" value={drivers.filter((driver) => !driver.vehicle.enabled).length} icon="profile" /></div>

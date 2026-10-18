@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAuth } from '../features/auth/AuthContext';
 import useLogout from '../features/auth/useLogout';
 import { api } from '../services/api';
 import usePolling from '../features/rides/usePolling';
+import { createSubmissionLock } from '../features/rides/requestGuards.js';
 import useFareQuote from '../features/rides/useFareQuote';
 import { TripMap, Category, QuoteStatus, RideCard, FareBreakdown } from '../features/rides/TripUi';
 import { money, statusText } from '../features/rides/format';
@@ -11,7 +12,7 @@ import useNotifications from '../features/notifications/useNotifications';
 import NotificationInbox from '../features/notifications/NotificationInbox';
 import Modal from '../components/common/Modal';
 import { driverActions, filterDriverTrips } from '../features/drivers/driverView';
-import logo from '../assets/trisikol-logo.png';
+import logo from '../assets/trisikol-logo.webp';
 import '../features/rides/trips.css';
 import './driver.css';
 
@@ -41,6 +42,7 @@ export default function DriverTerminal() {
   const notifications = useNotifications();
   const [tab, setTab] = useState('Terminal');
   const [busy, setBusy] = useState(false);
+  const submission = useRef(createSubmissionLock());
   const [error, setError] = useState('');
   const [dialog, setDialog] = useState(null);
   const [walkIn, setWalkIn] = useState(false);
@@ -58,25 +60,26 @@ export default function DriverTerminal() {
   const quote = useFareQuote(walkIn && canWalk ? pickup : null, dropoff, category, true, rides[0]?.id || 0, terminal?.id || 1);
   const fare = active?.fare || quote.quote;
   const actions = driverActions(active?.status);
-  const unavailable = busy || !state || !!result.error;
+  const unavailable = busy || !state || result.stale || !!result.error;
   const shownRides = filterDriverTrips(rides, search, status);
   const unread = notifications.inbox?.unreadCount || 0;
 
   function navigate(name) { setTab(name); setDialog(null); window.scrollTo(0, 0); }
   async function perform(path, body) {
-    if (busy) return false;
+    if (unavailable || !submission.current.acquire()) return false;
     setBusy(true); setError('');
     try {
       await api(path, { method: 'POST', body });
       if (path.endsWith('/leave') || path.endsWith('/complete') || path === '/driver/walk-ins') { setWalkIn(false); setDropoff(null); }
       result.refresh(); return true;
-    } catch (failure) { setError(failure.message); return false; }
-    finally { setBusy(false); }
+    } catch (failure) { setError(failure.message); result.refresh(); return false; }
+    finally { submission.current.release(); setBusy(false); }
   }
   async function join() {
     if (unavailable) return;
     setError('');
     if (!terminal?.locationRequired) return perform('/driver/queue/join', {});
+    if (!submission.current.acquire()) return;
     setBusy(true);
     try {
       const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject,
@@ -85,7 +88,7 @@ export default function DriverTerminal() {
         accuracy: position.coords.accuracy, capturedAt: new Date(position.timestamp).toISOString() } });
       result.refresh();
     } catch (failure) { setError(failure.message || 'Unable to read your location.'); }
-    finally { setBusy(false); }
+    finally { submission.current.release(); setBusy(false); }
   }
   function action(name) {
     if (['cancel', 'complete'].includes(name)) { setError(''); setDialog({ type: 'confirm', action: name, ride: active }); }
@@ -101,6 +104,7 @@ export default function DriverTerminal() {
       <div className="driver-page-heading"><div><p className="driver-eyebrow">{terminal?.name || 'TODA TERMINAL'}</p><h1>{labels[tab]}</h1></div>{state && <span className={`driver-status ${!state.vehicle.enabled ? 'driver-status--warning' : ''}`}>{!state.vehicle.enabled ? 'Suspended' : active ? 'On a trip' : state.position ? 'In queue' : 'Outside queue'}</span>}</div>
       {(error || result.error) && <div className="driver-alert" role="alert">{error || result.error}<DriverButton secondary onClick={result.refresh} disabled={busy}>Refresh state</DriverButton></div>}
       {!state && !result.error && <p role="status">Loading saved driver state…</p>}
+      {state && result.stale && !result.error && <p role="status">Waiting for a fresh connection and updated driver status before making changes…</p>}
       {tab === 'Terminal' && state && <>
         <div className="driver-terminal-layout"><section className="driver-card driver-operation-card">
           {active ? <>

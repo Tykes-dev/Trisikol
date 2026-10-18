@@ -1,5 +1,9 @@
 # Testing TrisiKol
 
+Current cloud workflow, mobile picker and loading checks are documented in
+[Cloud E2E and mobile](CLOUD_E2E_AND_MOBILE.md). Full multi-role Aiven restart
+verification is pending private owner input; passing isolated tests is not cloud evidence.
+
 Use synthetic accounts and cash amounts for this portfolio version. Regular
 development runs at http://127.0.0.1:5174 and uses the ignored local file database.
 The optional isolated UI setup below uses different ports and a separate database.
@@ -62,6 +66,23 @@ No walk-in app fee is charged. Platform fees are recorded as due, not remitted.
 
 ## Automated checks
 
+For the optional cloud setup, [AIVEN_MYSQL.md](AIVEN_MYSQL.md) documents the
+standalone read-only probe. Run `./scripts/test-aiven-connection.ps1 -SelfTest`
+from the workspace root for helper safety tests; `-CheckSetup` validates the
+private configuration and certificate without cloud access. A successful
+authenticated probe is a separate manual step, not evidence of migrated schemas
+or a working hosted app.
+
+For the writable cloud-app stage, follow the same guide's `start-aiven-backend.ps1`
+and `start-aiven-web.ps1` commands (ports 8082/5176). `test-aiven-app.ps1`, followed
+by a real backend restart and `test-aiven-app.ps1 -AfterRestart`, checks a new
+synthetic passenger, CSRF, role boundaries and saved profile persistence. It leaves
+that synthetic account in the database. Both phases were verified only against a
+separate local H2 fixture; cloud execution is still pending. Current backend tests:
+70 passing, including the Aiven profile and owner recovery/test-user tests.
+See [ACCOUNT_RECOVERY.md](ACCOUNT_RECOVERY.md) for private reset/setup commands,
+the exact managed mobiles, session-revocation checks and cloud acceptance steps.
+
 With JAVA_HOME pointing to JDK 17 or newer:
 
 ```powershell
@@ -88,7 +109,7 @@ authoritative backend responses.
 For current module-specific checks, see [admin UI](ADMIN_UI.md),
 [nearby TODA suggestions](NEARBY-TODAS.md), [driver mobile UI](DRIVER_MOBILE.md),
 [cash receipts](TRIP_RECEIPTS.md) and [analytics/exports](ADMIN_REPORTS.md).
-The current combined suite has 52 backend tests and 27 frontend helper tests. Historical checks below describe
+The current combined suite has 70 backend tests and 27 frontend helper tests. Historical checks below describe
 their original snapshots rather than replacing the latest module results.
 
 ## Isolated UI tests (no real accounts or external route calls)

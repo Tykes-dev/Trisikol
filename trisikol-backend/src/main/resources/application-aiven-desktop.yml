@@ -1,0 +1,36 @@
+# Cloud database + desktop-only HTTP API. NEVER select this profile for hosting.
+# The launcher supplies DB_* and temporary CA truststore values in process memory.
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 3
+      minimum-idle: 1
+      data-source-properties:
+        sslMode: VERIFY_IDENTITY
+        trustCertificateKeyStoreUrl: ${TRISIKOL_AIVEN_TRUSTSTORE_URL}
+        trustCertificateKeyStoreType: PKCS12
+        trustCertificateKeyStorePassword: ${TRISIKOL_AIVEN_TRUSTSTORE_PASSWORD}
+        fallbackToSystemTrustStore: false
+        allowPublicKeyRetrieval: false
+        paranoid: true
+        connectTimeout: 10000
+        socketTimeout: 15000
+        connectionTimeZone: UTC
+        forceConnectionTimeZoneToSession: true
+  flyway:
+    clean-disabled: true
+    baseline-on-migrate: false
+server:
+  address: 127.0.0.1
+  port: 8082
+  servlet:
+    session:
+      cookie:
+        secure: false
+trisikol:
+  recovery:
+    local-outbox: false
+  dispatch:
+    # Desktop simulation, not verified physical presence.
+    require-location: false

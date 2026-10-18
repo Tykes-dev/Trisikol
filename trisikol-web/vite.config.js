@@ -6,6 +6,7 @@ export default defineConfig(({ mode }) => {
   // Local server configuration only; never bundled into the client.
   const env = loadEnv(mode, '.', 'TRISIKOL_')
   return {
+    build: { manifest: true },
     plugins: [react()],
     server: {
       watch: { ignored: ['**/dist-routing-check/**'] },

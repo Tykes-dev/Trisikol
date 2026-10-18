@@ -6,7 +6,10 @@ import { api } from '../services/api';
 import Button from '../components/common/Button';
 import usePolling from '../features/rides/usePolling';
 import useFareQuote from '../features/rides/useFareQuote';
-import { TripMap, Category, QuoteStatus, RideCard } from '../features/rides/TripUi';
+import { TripMap, Category, QuoteStatus, RideCard, FareBreakdown } from '../features/rides/TripUi';
+import LocationPicker from '../features/rides/LocationPicker';
+import { namedPoint, bookingReady } from '../features/rides/bookingLocations';
+import { createSubmissionLock } from '../features/rides/requestGuards.js';
 import { isActive, money } from '../features/rides/format';
 import '../features/rides/trips.css';
 import './passenger.css';
@@ -107,14 +110,25 @@ export default function PassengerHome() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const [bottomInset, setBottomInset] = useState(0);
+  const [picker, setPicker] = useState(null);
+  const [pinMode, setPinMode] = useState(null);
+  const [reviewQuoteId, setReviewQuoteId] = useState(null);
+  const [cancelRideId, setCancelRideId] = useState(null);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const update = () => { setOnline(navigator.onLine); setReviewQuoteId(null); };
+    window.addEventListener('online', update); window.addEventListener('offline', update);
+    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
+  }, []);
   const closePage = useCallback(() => setTab('Book'), []);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
-  const [pickup, setPickup] = useState({ lat: 15.21608, lng: 120.549433 });
+  const [pickup, setPickup] = useState({ lat: 15.21608, lng: 120.549433, label: 'Demo pickup pin — change before booking' });
   const [dropoff, setDropoff] = useState(null);
   const [selected, setSelected] = useState(null);
   const [category, setCategory] = useState('REGULAR');
   const [terminalId, setTerminalId] = useState(1);
   const [busy, setBusy] = useState(false);
+  const submission = useRef(createSubmissionLock());
   const [error, setError] = useState('');
   const result = usePolling(['/passenger/rides', '/terminals']);
   const terminals = result.data?.['/terminals'] || [];
@@ -122,6 +136,16 @@ export default function PassengerHome() {
   const rides = result.data?.['/passenger/rides'] || [];
   const active = rides.find(isActive);
   const quote = useFareQuote(active ? null : pickup, dropoff, category, false, rides[0]?.id || 0, terminalId);
+  const closePicker = useCallback(() => setPicker(null), []);
+  const closeReview = useCallback(() => setReviewQuoteId(null), []);
+  const closeCancellation = useCallback(() => setCancelRideId(null), []);
+  function choosePoint(kind, point) {
+    const next = namedPoint(point, point.label || `Pinned ${kind === 'pickup' ? 'pickup' : 'drop-off'}`);
+    if (kind === 'pickup') setPickup(next); else setDropoff(next);
+    setPicker(null); setPinMode(null); setSelected(null); setReviewQuoteId(null); setError(''); setExpanded(true);
+  }
+  const canConfirm = bookingReady({ online, busy, dataReady: !!result.data && !result.stale, pollingError: result.error,
+    quoteStatus: quote.status, reviewQuoteId, quoteId: quote.quote?.quoteId });
   function changeTerminal(id) {
     const next = terminals.find((item) => item.id === Number(id));
     if (!next) return;
@@ -130,64 +154,88 @@ export default function PassengerHome() {
     setTerminalId(next.id); setSelected(null); setError('');
   }
   async function book() {
-    if (busy || quote.status !== 'ready') return;
+    if (!canConfirm || !submission.current.acquire()) return;
     setBusy(true); setError('');
     try {
       await api('/passenger/rides', { method: 'POST', body: { quoteId: quote.quote.quoteId } });
-      result.refresh();
-    } catch (failure) { setError(failure.message); }
-    finally { setBusy(false); }
+      setReviewQuoteId(null); result.refresh();
+    } catch (failure) { setError(failure.message); setReviewQuoteId(null); result.refresh(); }
+    finally { submission.current.release(); setBusy(false); }
   }
   async function cancel(id) {
-    if (!window.confirm('Cancel this trip?')) return;
+    if (!online || result.stale || !submission.current.acquire()) return;
     setBusy(true); setError('');
     try { await api('/passenger/rides/' + id + '/cancel', { method: 'POST' }); result.refresh(); quote.retry(); }
-    catch (failure) { setError(failure.message); }
-    finally { setBusy(false); }
+    catch (failure) { setError(failure.message); result.refresh(); }
+    finally { submission.current.release(); setBusy(false); setCancelRideId(null); }
   }
   const fare = active?.fare || quote.quote;
   function openPage(name) { setMenuOpen(false); setTab(name); }
   return <div className="workspace-shell passenger-shell">
-    <main className="passenger-map-layer" aria-label="Pickup and drop-off map" inert={menuOpen || tab !== 'Book'}>
+    <main className="passenger-map-layer" aria-label="Pickup and drop-off map" inert={menuOpen || tab !== 'Book' || !!picker || !!reviewQuoteId || !!cancelRideId}>
         <TripMap presentation="fullscreen" bottomInset={bottomInset} pickup={active ? active.fare.pickup : pickup} dropoff={active ? active.fare.dropoff : dropoff}
-          positions={fare?.positions} selected={active ? null : selected} onSelect={active || busy ? undefined : setSelected}
-          setPickup={(point) => { setPickup(point); setSelected(null); }} setDropoff={(point) => { setDropoff(point); setSelected(null); }} />
+          positions={fare?.positions} selected={active ? null : selected} onSelect={active || busy ? undefined : (point) => pinMode ? choosePoint(pinMode, point) : setSelected(point)}
+          setPickup={(point) => choosePoint('pickup', point)} setDropoff={(point) => choosePoint('dropoff', point)} />
     </main>
-    <header className="passenger-topbar" inert={menuOpen || tab !== 'Book'}>
+    <header className="passenger-topbar" inert={menuOpen || tab !== 'Book' || !!picker || !!reviewQuoteId || !!cancelRideId}>
       <button className="passenger-floating-button" aria-label="Open menu" onClick={() => setMenuOpen(true)}><Icon name="menu-2" /></button>
       <h1>TrisiKol</h1>
       <button className="passenger-floating-button" aria-label="Open profile" onClick={() => openPage('Profile')}><Icon name="user" /></button>
     </header>
-    {tab === 'Book' && !menuOpen && notifications.inbox?.unreadCount > 0 && <button
+    {tab === 'Book' && !menuOpen && !picker && !reviewQuoteId && !cancelRideId && notifications.inbox?.unreadCount > 0 && <button
       className="passenger-notification-alert" onClick={() => openPage('Notifications')}>
       <Icon name="bell" /><span aria-live="polite">{notifications.inbox.unreadCount} unread notifications</span>
     </button>}
-    <div inert={menuOpen || tab !== 'Book'}>
+    {pinMode && <div className="passenger-pin-mode" role="status"><span>Tap the map for your {pinMode === 'pickup' ? 'pickup' : 'destination'}</span><button type="button" onClick={() => { setPinMode(null); setExpanded(true); }}>Cancel</button></div>}
+    <div inert={menuOpen || tab !== 'Book' || !!picker || !!reviewQuoteId || !!cancelRideId}>
       <BookingSheet expanded={expanded} setExpanded={setExpanded} onInset={setBottomInset}
         title={active ? 'Your current trip' : 'Where to, Commuter?'}
         subtitle={active ? 'Live trip updates · cash payment' : terminal?.name || 'Choose your pickup and destination'}>
           {(error || result.error) && <div className="workspace-alert" role="alert">{error || result.error} <button onClick={result.refresh}>Refresh</button></div>}
+          {!online && <p className="workspace-alert" role="alert">You’re offline. No booking can be confirmed. Reconnect, then refresh your trips and quote.</p>}
           {!result.data && !result.error && <p role="status">Loading your trips…</p>}
-          {active ? <><RideCard ride={active} busy={busy || !!result.error}
-            actions={active.status === 'IN_PROGRESS' ? [] : ['cancel']} onAction={cancel} /><p>Status updates automatically. Pay the displayed cash fare at completion.</p></>
+          {result.data && result.stale && online && !result.error && <p role="status">Checking your latest trip status before booking…</p>}
+          {active ? <><RideCard ride={active} busy={busy || !online || result.stale || !!result.error}
+            actions={active.status === 'IN_PROGRESS' ? [] : ['cancel']} onAction={(id) => setCancelRideId(id)} /><p>Status updates automatically. Pay the displayed cash fare at completion.</p></>
             : <><details className="passenger-options"><summary>TODA · {terminal?.name || 'Choose terminal'}</summary>
               <label className="field">Booking terminal<select value={terminalId} onChange={(event) => changeTerminal(event.target.value)} disabled={busy || !result.data || !!result.error}>
                 {terminals.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select><small>Changing TODA keeps your pickup and destination pins and requests a fresh fare quote. Service areas are not verified.</small></label>
               <TerminalSuggestions pickup={pickup} terminals={terminals} selectedId={terminalId} onSelect={changeTerminal} disabled={busy || !result.data || !!result.error} />
             </details><div className="passenger-location-fields">
-              <label><Icon name="map-pin" /><span>Pick-up Location<input readOnly aria-label="Pick-up Location" value={`${pickup.lat.toFixed(5)}, ${pickup.lng.toFixed(5)}`} /></span></label>
-              <label><Icon name="flag" /><span>Drop-off Location<input readOnly aria-label="Drop-off Location" placeholder="Tap map to set destination…" value={dropoff ? `${dropoff.lat.toFixed(5)}, ${dropoff.lng.toFixed(5)}` : ''} /></span></label>
+              <button type="button" disabled={busy} onClick={() => setPicker('pickup')}><Icon name="map-pin" /><span><small>Pickup location</small><strong>{pickup.label || 'Pinned pickup'}</strong><small>{pickup.lat.toFixed(5)}, {pickup.lng.toFixed(5)}</small></span><span className="location-edit">Change</span></button>
+              <button type="button" disabled={busy} onClick={() => setPicker('dropoff')}><Icon name="flag" /><span><small>Destination</small><strong>{dropoff?.label || 'Where would you like to go?'}</strong><small>{dropoff ? `${dropoff.lat.toFixed(5)}, ${dropoff.lng.toFixed(5)}` : 'Choose a saved TODA or map pin'}</small></span><span className="location-edit">Choose</span></button>
             </div>
+              {dropoff && <button className="passenger-clear-destination" disabled={busy} onClick={() => { setDropoff(null); setReviewQuoteId(null); }}>Clear destination</button>}
               <p className="passenger-map-hint"><Icon name="hand-click" /> Tap the map to set a pickup or drop-off pin.</p>
               <div className="passenger-fare-preview" aria-live="polite"><span>Est. cash fare</span><strong>{quote.status === 'ready' ? money(quote.quote.totalFare) : '—'}</strong></div>
-              <Button disabled={busy || !result.data || !!result.error || quote.status !== 'ready'} onClick={book}>{busy ? 'Sending booking…' : 'Book from terminal queue'}</Button>
+              <Button disabled={busy || !online || !result.data || result.stale || !!result.error || quote.status !== 'ready'} onClick={() => setReviewQuoteId(quote.quote.quoteId)}>Review trip & fare</Button>
               <details className="passenger-options"><summary>Passenger category · {({ REGULAR: 'Regular', STUDENT: 'Student', SENIOR: 'Senior citizen', PWD: 'PWD' })[category]}</summary><Category value={category} onChange={setCategory} disabled={busy} /></details>
               <details className="passenger-options" open={['loading', 'error', 'expired'].includes(quote.status)}><summary>Fare details & routing</summary><QuoteStatus result={quote} /></details>
               <p className="passenger-policy-note"><small>Cash only. Drivers are assigned in terminal queue order, not by nearest vehicle. Electronic payments are not supported.</small></p></>}
       </BookingSheet>
     </div>
     <AnimatePresence>
+      {cancelRideId && <PassengerOverlay key="cancel-trip" title="Cancel this trip?" onClose={closeCancellation}>
+        <p>Your trip stays active until the server confirms cancellation.</p>
+        <Button disabled={busy || !online || result.stale || !!result.error} onClick={() => cancel(cancelRideId)}>{busy ? 'Cancelling trip…' : 'Yes, cancel trip'}</Button>
+        <button type="button" className="passenger-clear-destination" disabled={busy} onClick={closeCancellation}>Keep my trip</button>
+        {(error || !online) && <p role="alert">{error || 'Reconnect before cancelling.'}</p>}
+      </PassengerOverlay>}
+      {picker && <PassengerOverlay key="location-picker" title={picker === 'pickup' ? 'Choose pickup' : 'Choose destination'} onClose={closePicker}>
+        <LocationPicker kind={picker} current={picker === 'pickup' ? pickup : dropoff} terminals={terminals}
+          onChoose={(point) => choosePoint(picker, point)} onMap={() => { setPinMode(picker); setPicker(null); setExpanded(false); setSelected(null); }} />
+      </PassengerOverlay>}
+      {reviewQuoteId && <PassengerOverlay key="review-trip" title="Review your trip" onClose={closeReview}>
+        <div className="passenger-review"><p><strong>Pickup:</strong> {pickup.label || 'Pinned pickup'}</p><p><strong>Destination:</strong> {dropoff?.label || 'Pinned drop-off'}</p>
+          <p><strong>TODA:</strong> {terminal?.name}</p><p>Payment: cash · Driver assigned from this terminal’s queue.</p>
+          {quote.status === 'ready' && reviewQuoteId === quote.quote.quoteId ? <FareBreakdown fare={quote.quote} /> : <p role="alert">Your quote changed or expired. Go back to review a fresh quote.</p>}
+          {(error || !online) && <p role="alert">{error || 'You’re offline. Reconnect before confirming.'}</p>}
+          <Button disabled={!canConfirm} onClick={book}>{busy ? 'Sending booking…' : 'Confirm cash booking'}</Button>
+          <button type="button" className="passenger-clear-destination" disabled={busy} onClick={closeReview}>Back to map</button>
+          <p className="passenger-policy-note">Do not retry blindly after a connection error: refresh your trips first to check whether the request was saved.</p>
+        </div>
+      </PassengerOverlay>}
       {menuOpen && <PassengerOverlay key="menu" title="Menu" onClose={closeMenu} drawer>
         <div className="passenger-menu-account"><strong>{user.name}</strong><span>{user.mobile}</span></div>
         <nav aria-label="Passenger navigation"><button onClick={() => openPage('History')}><Icon name="history" /> Ride History</button>

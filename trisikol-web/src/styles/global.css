@@ -10,3 +10,8 @@ body {
   padding: 0;
   background-color: var(--color-brand-primary);
 }
+.route-loading { min-height: 100dvh; display: grid; place-items: center; background: #f8f4f0; color: #5c1a1a; font: 600 16px system-ui, sans-serif; }
+.app-error { box-sizing: border-box; min-height: 100dvh; padding: max(32px, env(safe-area-inset-top)) 24px; background: #f8f4f0; color: #381414; font: 16px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+.app-error h1 { font-size: 24px; }
+.app-error p { max-width: 42rem; }
+.app-error button { min-height: 48px; padding: 12px 20px; border: 0; border-radius: 12px; background: #5c1a1a; color: white; font: inherit; cursor: pointer; }
