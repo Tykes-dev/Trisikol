@@ -14,6 +14,10 @@ mobile build.
 
 ## Current milestone
 
+For a double-click local preview, use **Start-TrisiKol.cmd** in this folder.
+It opens the default browser and prompts privately if the Aiven API needs starting.
+See [launcher instructions](docs/START_PREVIEW.md); this is local preview, not public hosting.
+
 The current milestone is a tested **multi-terminal cash-trip portfolio flow**:
 
 - Passenger signup, session login/logout, role authorization and admin-created driver accounts.

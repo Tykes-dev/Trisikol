@@ -17,9 +17,11 @@ public class FarePolicyController {
     public FarePolicyController(FarePolicyRepository policies, TerminalRepository terminals) { this.policies = policies; this.terminals = terminals; }
 
     public record PolicyInput(BigDecimal baseFare, BigDecimal baseDistanceKm,
-            BigDecimal extraFarePerKm, BigDecimal appServiceFeePerKm, String changeReason, Long terminalId) {}
+            BigDecimal extraFarePerKm, BigDecimal appServiceFeePerKm, String changeReason, Long terminalId,
+            BigDecimal pickupFeeRate, BigDecimal pickupFeeStepKm, BigDecimal pickupFreeKm) {}
     public record FareSettings(Long policyId, BigDecimal baseFare, BigDecimal baseDistanceKm,
-            BigDecimal extraFarePerKm, BigDecimal appServiceFeePerKm, Long terminalId) {}
+            BigDecimal extraFarePerKm, BigDecimal appServiceFeePerKm, Long terminalId,
+            BigDecimal pickupFeeRate, BigDecimal pickupFeeStepKm, BigDecimal pickupFreeKm) {}
 
     @GetMapping("/fares/current")
     public FareSettings current(@RequestParam(defaultValue = "1") Long terminalId) {
@@ -27,7 +29,8 @@ public class FarePolicyController {
         var policy = policies.findFirstByTerminalIdOrderByIdDesc(terminalId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Fare settings are unavailable."));
         return new FareSettings(policy.getId(), policy.getBaseFare(), policy.getBaseDistanceKm(),
-                policy.getExtraFarePerKm(), policy.getAppServiceFeePerKm(), terminalId);
+                policy.getExtraFarePerKm(), policy.getAppServiceFeePerKm(), terminalId,
+                policy.getPickupFeeRate(), policy.getPickupFeeStepKm(), policy.getPickupFreeKm());
     }
 
     @GetMapping("/admin/fare-policies")
@@ -44,13 +47,21 @@ public class FarePolicyController {
         validate(input.baseDistanceKm(), "Base distance", "0.001", "1000", 3);
         validate(input.extraFarePerKm(), "Extra fare", "0", "10000", 2);
         validate(input.appServiceFeePerKm(), "Service fee", "0", "10000", 2);
+        var previous = policies.findFirstByTerminalIdOrderByIdDesc(terminalId).orElseThrow();
+        BigDecimal pickupRate = input.pickupFeeRate() == null ? previous.getPickupFeeRate() : input.pickupFeeRate();
+        BigDecimal pickupStep = input.pickupFeeStepKm() == null ? previous.getPickupFeeStepKm() : input.pickupFeeStepKm();
+        BigDecimal pickupFree = input.pickupFreeKm() == null ? previous.getPickupFreeKm() : input.pickupFreeKm();
+        validate(pickupRate, "Pickup fee rate", "0", "10000", 2);
+        validate(pickupStep, "Pickup billing step (km)", "0.001", "100", 3);
+        validate(pickupFree, "Free pickup distance (km)", "0", "100", 3);
         String reason = input.changeReason() == null ? "" : input.changeReason().strip();
         if (reason.length() < 10 || reason.length() > 500) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Provide a change reason of 10–500 characters.");
         }
         return policies.saveAndFlush(new FarePolicy(input.baseFare(), input.baseDistanceKm(),
-                input.extraFarePerKm(), input.appServiceFeePerKm(), reason, principal.getName()).forTerminal(terminalId));
+                input.extraFarePerKm(), input.appServiceFeePerKm(), reason, principal.getName()).forTerminal(terminalId)
+                .withPickupFee(pickupRate, pickupStep, pickupFree));
     }
 
     private void requireTerminal(Long id) {

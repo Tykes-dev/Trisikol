@@ -33,7 +33,9 @@ public class QuoteService {
             RoadRouting.Point pickup, RoadRouting.Point dropoff, String pickupLabel, String dropoffLabel,
             BigDecimal distanceKm, BigDecimal rawFare, BigDecimal discountAmount,
             BigDecimal matrixFare, BigDecimal serviceFee, BigDecimal totalFare,
-            Instant expiresAt, List<List<Double>> positions, Long terminalId, String terminalName) {}
+            Instant expiresAt, List<List<Double>> positions, Long terminalId, String terminalName,
+            BigDecimal pickupDistanceKm, BigDecimal pickupFee, BigDecimal pickupFeeRate,
+            BigDecimal pickupFeeStepKm, BigDecimal pickupFreeKm) {}
 
     public View create(Account owner, Input input, String source) {
         if (input == null) throw bad("Choose pickup and drop-off locations.");
@@ -64,6 +66,18 @@ public class QuoteService {
                 : raw.multiply(new BigDecimal("0.20")).setScale(2, RoundingMode.HALF_UP);
         BigDecimal fee = source.equals("WALK_IN") ? BigDecimal.ZERO.setScale(2)
                 : distance.setScale(0, RoundingMode.CEILING).multiply(policy.getAppServiceFeePerKm()).setScale(2);
+        var terminalPoint = new RoadRouting.Point(terminal.latitude.doubleValue(), terminal.longitude.doubleValue());
+        BigDecimal pickupDistance = source.equals("WALK_IN") || terminalPoint.equals(pickup) ? BigDecimal.ZERO.setScale(3) : null;
+        if (pickupDistance == null && policy.getPickupFeeRate().signum() > 0) {
+            // Separate route: never add the approach leg to the passenger's matrix/app-fee distance.
+            try { pickupDistance = routing.approach(terminalPoint, pickup).distanceKm(); }
+            catch (ResponseStatusException failure) {
+                throw new ResponseStatusException(failure.getStatusCode(),
+                    "Cannot price the terminal-to-pickup road route. Choose a reachable pickup or ask the admin to check the terminal pin.");
+            }
+        }
+        BigDecimal pickupFee = source.equals("WALK_IN") || pickupDistance == null ? BigDecimal.ZERO.setScale(2)
+            : PickupCharge.calculate(pickupDistance, policy.getPickupFreeKm(), policy.getPickupFeeStepKm(), policy.getPickupFeeRate());
         FareQuote quote = new FareQuote();
         quote.id = UUID.randomUUID().toString(); quote.ownerId = owner.getId(); quote.source = source;
         quote.terminalId = terminalId;
@@ -74,7 +88,12 @@ public class QuoteService {
         quote.dropoffLabel = dropoffLabel;
         quote.distanceKm = distance; quote.rawFare = raw; quote.discountAmount = discount;
         quote.matrixFare = raw.subtract(discount); quote.serviceFee = fee;
-        quote.totalFare = quote.matrixFare.add(fee); quote.routeJson = json.writeValueAsString(route.positions());
+        quote.pickupDistanceKm = pickupDistance; quote.pickupFee = pickupFee;
+        quote.pickupFeeRate = policy.getPickupFeeRate(); quote.pickupFeeStepKm = policy.getPickupFeeStepKm(); quote.pickupFreeKm = policy.getPickupFreeKm();
+        quote.totalFare = quote.matrixFare.add(fee).add(pickupFee); quote.routeJson = json.writeValueAsString(route.positions());
+        if (quote.totalFare.compareTo(new BigDecimal("99999999.99")) > 0) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "This fare exceeds the supported amount. Ask the admin to review this TODA's pickup pricing.");
+        }
         quote.createdAt = Instant.now(); quote.expiresAt = quote.createdAt.plusSeconds(300);
         return view(quotes.saveAndFlush(quote));
     }
@@ -93,7 +112,8 @@ public class QuoteService {
                 new RoadRouting.Point(quote.pickupLat, quote.pickupLng), new RoadRouting.Point(quote.dropoffLat, quote.dropoffLng),
                 quote.pickupLabel, quote.dropoffLabel, quote.distanceKm, quote.rawFare, quote.discountAmount,
                 quote.matrixFare, quote.serviceFee, quote.totalFare, quote.expiresAt, positions, quote.terminalId,
-                terminals.findById(quote.terminalId).orElseThrow().getName());
+                terminals.findById(quote.terminalId).orElseThrow().getName(), quote.pickupDistanceKm,
+                quote.pickupFee, quote.pickupFeeRate, quote.pickupFeeStepKm, quote.pickupFreeKm);
     }
     private static void validate(RoadRouting.Point point) {
         if (point == null || !Double.isFinite(point.lat()) || !Double.isFinite(point.lng())

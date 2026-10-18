@@ -19,7 +19,7 @@ export default function useFareQuote(pickup, dropoff, category, walkIn = false, 
     const timer = setTimeout(async () => {
       try {
         const quote = await api(walkIn ? '/driver/walk-in-quotes' : '/passenger/quotes', {
-          method: 'POST', body: JSON.parse(key).input, signal: controller.signal,
+          method: 'POST', body: JSON.parse(key).input, signal: controller.signal, timeoutMs: 25000,
         });
         if (active) setResult({ key, attempt, status: 'ready', quote });
       } catch (error) {

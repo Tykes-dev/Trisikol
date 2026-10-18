@@ -8,7 +8,7 @@ import usePolling from '../features/rides/usePolling';
 import useFareQuote from '../features/rides/useFareQuote';
 import { TripMap, Category, QuoteStatus, RideCard, FareBreakdown } from '../features/rides/TripUi';
 import LocationPicker from '../features/rides/LocationPicker';
-import { namedPoint, bookingReady } from '../features/rides/bookingLocations';
+import { namedPoint, bookingReady, passengerPickup } from '../features/rides/bookingLocations';
 import { createSubmissionLock } from '../features/rides/requestGuards.js';
 import { isActive, money } from '../features/rides/format';
 import '../features/rides/trips.css';
@@ -17,6 +17,9 @@ import ProfileEditor from '../features/auth/ProfileEditor';
 import useNotifications from '../features/notifications/useNotifications';
 import NotificationInbox from '../features/notifications/NotificationInbox';
 import TerminalSuggestions from '../features/rides/TerminalSuggestions.jsx';
+import PostTripFeedback from '../features/rides/PostTripFeedback';
+import { pendingFeedback } from '../features/rides/postTrip';
+import Avatar from '../features/auth/Avatar';
 
 function Icon({ name }) {
   const paths = {
@@ -58,10 +61,11 @@ function PassengerOverlay({ title, onClose, drawer = false, children }) {
   return <>
     {drawer && <motion.button className="passenger-scrim" aria-label="Close menu" tabIndex={-1}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />}
-    <motion.section ref={panel} role="dialog" aria-modal="true" aria-label={title}
+    <motion.section ref={panel} id={drawer ? 'passenger-menu' : undefined} role="dialog" aria-modal="true" aria-label={title}
       className={drawer ? 'passenger-drawer' : 'passenger-page'}
-      initial={{ x: reducedMotion ? 0 : drawer ? '-100%' : '100%' }} animate={{ x: 0 }}
-      exit={{ x: reducedMotion ? 0 : drawer ? '-100%' : '100%' }} transition={{ duration: reducedMotion ? 0 : .25 }}>
+      initial={{ opacity: reducedMotion ? 1 : 0, x: reducedMotion ? 0 : drawer ? '-100%' : 28 }} animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: reducedMotion ? 0 : drawer ? '-100%' : 24 }}
+      transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 300, damping: 32, mass: 0.8 }}>
       <header className="passenger-page-header"><button className="passenger-icon-button" onClick={onClose}
         aria-label={drawer ? 'Close menu' : 'Back to map'}><Icon name={drawer ? 'x' : 'arrow-left'} /></button><h2>{title}</h2></header>
       <div className="passenger-page-content">{children}</div>
@@ -122,7 +126,7 @@ export default function PassengerHome() {
   }, []);
   const closePage = useCallback(() => setTab('Book'), []);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
-  const [pickup, setPickup] = useState({ lat: 15.21608, lng: 120.549433, label: 'Demo pickup pin — change before booking' });
+  const [chosenPickup, setPickup] = useState(null);
   const [dropoff, setDropoff] = useState(null);
   const [selected, setSelected] = useState(null);
   const [category, setCategory] = useState('REGULAR');
@@ -130,12 +134,24 @@ export default function PassengerHome() {
   const [busy, setBusy] = useState(false);
   const submission = useRef(createSubmissionLock());
   const [error, setError] = useState('');
+  const [handledFeedbackId, setHandledFeedbackId] = useState(null);
   const result = usePolling(['/passenger/rides', '/terminals']);
+  const feedbackResult = usePolling(['/passenger/ratings/pending']);
   const terminals = result.data?.['/terminals'] || [];
   const terminal = terminals.find((item) => item.id === terminalId);
+  const pickup = passengerPickup(terminal, chosenPickup);
   const rides = result.data?.['/passenger/rides'] || [];
   const active = rides.find(isActive);
-  const quote = useFareQuote(active ? null : pickup, dropoff, category, false, rides[0]?.id || 0, terminalId);
+  const feedback = pendingFeedback(rides, feedbackResult.data?.['/passenger/ratings/pending']?.[0], handledFeedbackId);
+  const quote = useFareQuote(active || feedback ? null : pickup, dropoff, category, false, rides[0]?.id || 0, terminalId);
+  function finishFeedback(trip) {
+    setHandledFeedbackId(trip.rideId);
+    setPickup(null); setDropoff(null); setSelected(null); setPinMode(null);
+    setReviewQuoteId(null); setCancelRideId(null); setPicker(null); setError('');
+    if (terminals.some((item) => item.id === trip.terminalId)) setTerminalId(trip.terminalId);
+    setTab('Book'); setMenuOpen(false); setExpanded(true);
+    feedbackResult.refresh(); result.refresh();
+  }
   const closePicker = useCallback(() => setPicker(null), []);
   const closeReview = useCallback(() => setReviewQuoteId(null), []);
   const closeCancellation = useCallback(() => setCancelRideId(null), []);
@@ -149,7 +165,7 @@ export default function PassengerHome() {
   function changeTerminal(id) {
     const next = terminals.find((item) => item.id === Number(id));
     if (!next) return;
-    // A TODA owns the queue and fare policy; it is not the passenger's pickup location.
+    // Keep explicit passenger pins; an untouched starting suggestion follows the TODA.
     // useFareQuote invalidates the previous quote when terminalId changes.
     setTerminalId(next.id); setSelected(null); setError('');
   }
@@ -172,19 +188,20 @@ export default function PassengerHome() {
   const fare = active?.fare || quote.quote;
   function openPage(name) { setMenuOpen(false); setTab(name); }
   return <div className="workspace-shell passenger-shell">
+    {feedback && <PostTripFeedback key={feedback.rideId} trip={feedback} onFinished={finishFeedback} />}
     <main className="passenger-map-layer" aria-label="Pickup and drop-off map" inert={menuOpen || tab !== 'Book' || !!picker || !!reviewQuoteId || !!cancelRideId}>
         <TripMap presentation="fullscreen" bottomInset={bottomInset} pickup={active ? active.fare.pickup : pickup} dropoff={active ? active.fare.dropoff : dropoff}
           positions={fare?.positions} selected={active ? null : selected} onSelect={active || busy ? undefined : (point) => pinMode ? choosePoint(pinMode, point) : setSelected(point)}
           setPickup={(point) => choosePoint('pickup', point)} setDropoff={(point) => choosePoint('dropoff', point)} />
     </main>
     <header className="passenger-topbar" inert={menuOpen || tab !== 'Book' || !!picker || !!reviewQuoteId || !!cancelRideId}>
-      <button className="passenger-floating-button" aria-label="Open menu" onClick={() => setMenuOpen(true)}><Icon name="menu-2" /></button>
+      <button className="passenger-floating-button" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="passenger-menu" onClick={() => setMenuOpen(true)}><Icon name="menu-2" /></button>
       <h1>TrisiKol</h1>
-      <button className="passenger-floating-button" aria-label="Open profile" onClick={() => openPage('Profile')}><Icon name="user" /></button>
+      <button className="passenger-floating-button" aria-label="Open profile" onClick={() => openPage('Profile')}><Avatar user={user} /></button>
     </header>
     {tab === 'Book' && !menuOpen && !picker && !reviewQuoteId && !cancelRideId && notifications.inbox?.unreadCount > 0 && <button
       className="passenger-notification-alert" onClick={() => openPage('Notifications')}>
-      <Icon name="bell" /><span aria-live="polite">{notifications.inbox.unreadCount} unread notifications</span>
+      <Icon name="bell" /><span>Updates</span><strong aria-label={`${notifications.inbox.unreadCount} unread notifications`}>{notifications.inbox.unreadCount > 99 ? '99+' : notifications.inbox.unreadCount}</strong>
     </button>}
     {pinMode && <div className="passenger-pin-mode" role="status"><span>Tap the map for your {pinMode === 'pickup' ? 'pickup' : 'destination'}</span><button type="button" onClick={() => { setPinMode(null); setExpanded(true); }}>Cancel</button></div>}
     <div inert={menuOpen || tab !== 'Book' || !!picker || !!reviewQuoteId || !!cancelRideId}>
@@ -200,10 +217,10 @@ export default function PassengerHome() {
             : <><details className="passenger-options"><summary>TODA · {terminal?.name || 'Choose terminal'}</summary>
               <label className="field">Booking terminal<select value={terminalId} onChange={(event) => changeTerminal(event.target.value)} disabled={busy || !result.data || !!result.error}>
                 {terminals.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select><small>Changing TODA keeps your pickup and destination pins and requests a fresh fare quote. Service areas are not verified.</small></label>
+              </select><small>Changing TODA keeps pickups you chose yourself and your destination. The initial suggested pickup follows the selected TODA. Confirm your actual pickup before booking. Service areas are not verified.</small></label>
               <TerminalSuggestions pickup={pickup} terminals={terminals} selectedId={terminalId} onSelect={changeTerminal} disabled={busy || !result.data || !!result.error} />
             </details><div className="passenger-location-fields">
-              <button type="button" disabled={busy} onClick={() => setPicker('pickup')}><Icon name="map-pin" /><span><small>Pickup location</small><strong>{pickup.label || 'Pinned pickup'}</strong><small>{pickup.lat.toFixed(5)}, {pickup.lng.toFixed(5)}</small></span><span className="location-edit">Change</span></button>
+              <button type="button" disabled={busy} onClick={() => setPicker('pickup')}><Icon name="map-pin" /><span><small>Pickup location</small><strong>{pickup?.label || 'Choose your pickup'}</strong><small>{pickup ? `${pickup.lat.toFixed(5)}, ${pickup.lng.toFixed(5)}` : 'Choose a saved TODA or map pin'}</small></span><span className="location-edit">Change</span></button>
               <button type="button" disabled={busy} onClick={() => setPicker('dropoff')}><Icon name="flag" /><span><small>Destination</small><strong>{dropoff?.label || 'Where would you like to go?'}</strong><small>{dropoff ? `${dropoff.lat.toFixed(5)}, ${dropoff.lng.toFixed(5)}` : 'Choose a saved TODA or map pin'}</small></span><span className="location-edit">Choose</span></button>
             </div>
               {dropoff && <button className="passenger-clear-destination" disabled={busy} onClick={() => { setDropoff(null); setReviewQuoteId(null); }}>Clear destination</button>}
@@ -227,7 +244,7 @@ export default function PassengerHome() {
           onChoose={(point) => choosePoint(picker, point)} onMap={() => { setPinMode(picker); setPicker(null); setExpanded(false); setSelected(null); }} />
       </PassengerOverlay>}
       {reviewQuoteId && <PassengerOverlay key="review-trip" title="Review your trip" onClose={closeReview}>
-        <div className="passenger-review"><p><strong>Pickup:</strong> {pickup.label || 'Pinned pickup'}</p><p><strong>Destination:</strong> {dropoff?.label || 'Pinned drop-off'}</p>
+        <div className="passenger-review"><p><strong>Pickup:</strong> {pickup?.label || 'Pinned pickup'}</p><p><strong>Destination:</strong> {dropoff?.label || 'Pinned drop-off'}</p>
           <p><strong>TODA:</strong> {terminal?.name}</p><p>Payment: cash · Driver assigned from this terminal’s queue.</p>
           {quote.status === 'ready' && reviewQuoteId === quote.quote.quoteId ? <FareBreakdown fare={quote.quote} /> : <p role="alert">Your quote changed or expired. Go back to review a fresh quote.</p>}
           {(error || !online) && <p role="alert">{error || 'You’re offline. Reconnect before confirming.'}</p>}
@@ -237,7 +254,7 @@ export default function PassengerHome() {
         </div>
       </PassengerOverlay>}
       {menuOpen && <PassengerOverlay key="menu" title="Menu" onClose={closeMenu} drawer>
-        <div className="passenger-menu-account"><strong>{user.name}</strong><span>{user.mobile}</span></div>
+        <div className="passenger-menu-account"><Avatar user={user} size="large" /><strong>{user.name}</strong><span>{user.mobile}</span></div>
         <nav aria-label="Passenger navigation"><button onClick={() => openPage('History')}><Icon name="history" /> Ride History</button>
           <button onClick={() => openPage('Notifications')}><Icon name="bell" /> Notifications ({notifications.inbox?.unreadCount || 0})</button>
           <button onClick={() => openPage('Payments')}><Icon name="wallet" /> Payments</button>
@@ -249,7 +266,7 @@ export default function PassengerHome() {
         {rides.length === 0 && <p>No saved trips yet.</p>}{rides.map((ride) => <RideCard key={ride.id} ride={ride} />)}
       </PassengerOverlay>}
       {tab === 'Profile' && <PassengerOverlay key="profile" title="My Profile" onClose={closePage}>
-        <div className="passenger-profile-intro"><div className="passenger-avatar"><Icon name="user" /></div><h3>{user.name}</h3><p>{user.mobile}</p></div>
+        <div className="passenger-profile-intro"><h3>{user.name}</h3><p>{user.mobile}</p></div>
         <ProfileEditor /><p>Completed trips in recent history: {rides.filter((ride) => ride.status === 'COMPLETED').length} · Payment method: cash.</p>
       </PassengerOverlay>}
       {tab === 'Payments' && <PassengerOverlay key="payments" title="Payment Methods" onClose={closePage}>

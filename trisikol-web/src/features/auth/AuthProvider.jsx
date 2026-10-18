@@ -30,6 +30,7 @@ export default function AuthProvider({ children }) {
     const account = await api('/auth/profile', { method: 'PUT', body: { name } });
     setUser(account); return account;
   };
-  return <AuthContext.Provider value={{ user, loading, error, signIn, signOut, updateProfile,
+  const refreshProfile = async () => { const account = await api('/auth/me'); setUser(account); return account; };
+  return <AuthContext.Provider value={{ user, loading, error, signIn, signOut, updateProfile, refreshProfile,
     retry: () => { setLoading(true); setRetry((value) => value + 1); } }}>{children}</AuthContext.Provider>;
 }

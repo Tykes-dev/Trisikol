@@ -1,9 +1,9 @@
 import { requestScope } from './requestScope.js';
 const BASE = import.meta.env?.VITE_API_BASE_URL || '/api';
 
-export async function api(path, { method = 'GET', body, form = false, signal } = {}) {
+export async function api(path, { method = 'GET', body, form = false, signal, timeoutMs = 15000 } = {}) {
   const headers = {};
-  const scope = requestScope(signal);
+  const scope = requestScope(signal, timeoutMs);
   try {
     scope.signal.throwIfAborted();
     if (method !== 'GET' && globalThis.navigator?.onLine === false) throw new Error('You are offline. Reconnect before confirming this action.');
@@ -14,10 +14,11 @@ export async function api(path, { method = 'GET', body, form = false, signal } =
       headers[csrf.headerName] = csrf.token;
     }
     scope.signal.throwIfAborted();
-    if (body) headers['Content-Type'] = form ? 'application/x-www-form-urlencoded' : 'application/json';
+    const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
+    if (body && !multipart) headers['Content-Type'] = form ? 'application/x-www-form-urlencoded' : 'application/json';
     const response = await fetch(`${BASE}${path}`, {
       method, credentials: 'include', headers, signal: scope.signal,
-      body: body ? form ? new URLSearchParams(body).toString() : JSON.stringify(body) : undefined,
+      body: body ? multipart ? body : form ? new URLSearchParams(body).toString() : JSON.stringify(body) : undefined,
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));

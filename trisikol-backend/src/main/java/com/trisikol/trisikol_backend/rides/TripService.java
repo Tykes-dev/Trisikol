@@ -76,7 +76,8 @@ public class TripService {
         terminal.name = input.name().strip(); terminal.latitude = input.latitude(); terminal.longitude = input.longitude();
         terminals.saveAndFlush(terminal);
         policies.saveAndFlush(new FarePolicy(template.getBaseFare(), template.getBaseDistanceKm(), template.getExtraFarePerKm(),
-                template.getAppServiceFeePerKm(), "Initial placeholder copied from terminal 1; operator must review before real use.", actor).forTerminal(terminal.id));
+                template.getAppServiceFeePerKm(), "Initial placeholder copied from terminal 1; operator must review before real use.", actor).forTerminal(terminal.id)
+                .withPickupFee(template.getPickupFeeRate(), template.getPickupFeeStepKm(), template.getPickupFreeKm()));
         return terminal(terminal.id);
     }
     public TerminalView updateTerminal(TerminalInput input) {

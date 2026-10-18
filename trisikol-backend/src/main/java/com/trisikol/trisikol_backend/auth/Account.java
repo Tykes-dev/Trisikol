@@ -15,6 +15,7 @@ public class Account {
     private String passwordHash;
     @Column(name = "credential_version", nullable = false)
     private long credentialVersion;
+    private java.time.Instant avatarUpdatedAt;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 16)
     private Role role;
 
@@ -24,6 +25,8 @@ public class Account {
     }
     public Long getId() { return id; }
     public String getName() { return name; }
+    public java.time.Instant getAvatarUpdatedAt() { return avatarUpdatedAt; }
+    void avatarChanged(java.time.Instant at) { avatarUpdatedAt = at; }
     void rename(String name) { this.name = name; }
     public String getMobile() { return mobile; }
     public String getPasswordHash() { return passwordHash; }

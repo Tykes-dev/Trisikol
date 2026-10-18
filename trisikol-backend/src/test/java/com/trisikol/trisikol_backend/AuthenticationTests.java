@@ -124,6 +124,7 @@ class AuthenticationTests {
         accounts.create("Fare Admin", "09170000008", PASSWORD, Account.Role.ADMIN);
         Browser admin = new Browser();
         assertEquals(204, admin.login("09170000008", PASSWORD).statusCode());
+        int originalHistorySize = json.readTree(admin.get("/admin/fare-policies").body()).size();
         assertEquals(403, admin.send("POST", "/admin/fare-policies", policy, "application/json", false).statusCode());
         for (String invalid : new String[] {
                 policy.replace("\"baseFare\":45", "\"baseFare\":-1"),
@@ -143,7 +144,7 @@ class AuthenticationTests {
         assertEquals(45, current.get("baseFare").asInt());
         assertEquals(saved.get("id").asLong(), current.get("policyId").asLong());
         var history = json.readTree(admin.get("/admin/fare-policies").body());
-        assertEquals(2, history.size());
+        assertEquals(originalHistorySize + 1, history.size());
         assertEquals(originalJson.get("policyId").asLong(), history.get(1).get("id").asLong());
         assertEquals(40, history.get(1).get("baseFare").asInt());
 

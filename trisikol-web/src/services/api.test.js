@@ -13,6 +13,15 @@ afterEach(() => {
 });
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 
+test('photo FormData preserves browser multipart boundaries and includes CSRF', async () => {
+  const calls = []; const body = new FormData(); body.append('image', new Blob(['synthetic'], { type: 'image/jpeg' }), 'profile.jpg');
+  globalThis.fetch = async (url, options) => { calls.push({ url, options }); return calls.length === 1 ? json({ headerName: 'X-CSRF-TOKEN', token: 'test' }) : json({}); };
+  await api('/auth/avatar', { method: 'PUT', body });
+  assert.equal(calls[1].options.body, body);
+  assert.equal(calls[1].options.headers['Content-Type'], undefined);
+  assert.equal(calls[1].options.headers['X-CSRF-TOKEN'], 'test');
+});
+
 test('mutations include CSRF and credentials; form login is encoded, never retried automatically', async () => {
   const calls = [];
   globalThis.fetch = async (url, options) => {

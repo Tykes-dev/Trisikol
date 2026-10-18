@@ -73,6 +73,11 @@
 .passenger-menu-account { padding: 4px 0 28px; overflow-wrap: anywhere; }
 .passenger-menu-account strong, .passenger-menu-account span { display: block; }
 .passenger-menu-account span { font-size: 12px; color: #80675b; margin-top: 4px; }
+.passenger-menu-account .account-avatar { display: inline-grid; margin-bottom: 16px; font-size: 28px; color: #5c1a1a; }
+.passenger-menu-account .account-avatar span { color: inherit; }
+.passenger-floating-button { transition: transform .16s ease, box-shadow .16s ease; }
+.passenger-floating-button:active { transform: scale(.94); }
+.passenger-notification-alert strong { min-width: 22px; padding: 3px 6px; border-radius: 20px; background: #eee2d7; font-size: 11px; }
 .passenger-drawer nav { display: grid; gap: 16px; }
 .passenger-drawer nav button, .passenger-logout { display: flex; align-items: center; gap: 12px; border: 0; padding: 12px 0; background: transparent; font: 600 17px system-ui, sans-serif; color: #5c1a1a; cursor: pointer; text-align: left; }
 .passenger-drawer nav i { font-size: 22px; color: #c9956a; }
@@ -87,3 +92,12 @@
 .passenger-shell button:focus-visible, .passenger-shell summary:focus-visible { outline: 3px solid #bba288; outline-offset: 3px; }
 @media (max-width: 360px) { .passenger-sheet { padding: 0 16px; } .passenger-page-content { padding: 20px 16px; } }
 @media (prefers-reduced-motion: reduce) { .passenger-sheet { will-change: auto; } }
+.passenger-feedback { display: grid; gap: 16px; }
+.passenger-feedback fieldset { border: 0; padding: 0; min-width: 0; }
+.passenger-stars { display: flex; justify-content: space-between; gap: 4px; margin-top: 12px; }
+.passenger-stars label { position: relative; display: grid; justify-items: center; min-width: 44px; cursor: pointer; }
+.passenger-stars input { position: absolute; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.passenger-stars input:focus-visible + span { outline: 2px solid #5c1a1a; outline-offset: 3px; border-radius: 4px; }
+.passenger-stars span[aria-hidden] { font-size: 36px; line-height: 1.3; color: #d7c9bd; }
+.passenger-stars span[data-filled="true"] { color: #8b5720; }
+.passenger-stars .rating-label { font-size: 12px; }

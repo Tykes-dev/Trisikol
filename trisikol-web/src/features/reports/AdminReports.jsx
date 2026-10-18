@@ -8,7 +8,7 @@ import { defaultReportFilters, reportFilterKey, reportPath, reportView, readRepo
 import './reports.css';
 
 function Breakdown({ label, totals }) {
-  return <article className="report-breakdown"><h3>{label}</h3><p>{totals.completedTrips} completed cash trips</p><dl><div><dt>Cash collected</dt><dd>{money(totals.cashCollected)}</dd></div><div><dt>Driver net</dt><dd>{money(totals.driverNet)}</dd></div><div><dt>Platform fees due</dt><dd>{money(totals.platformFeesDue)}</dd></div></dl></article>;
+  return <article className="report-breakdown"><h3>{label}</h3><p>{totals.completedTrips} completed cash trips</p><dl><div><dt>Cash collected</dt><dd>{money(totals.cashCollected)}</dd></div><div><dt>Driver net</dt><dd>{money(totals.driverNet)}</dd></div><div><dt>Platform fees due</dt><dd>{money(totals.platformFeesDue)}</dd></div><div><dt>Of which app fees</dt><dd>{money(totals.appServiceFees)}</dd></div><div><dt>Of which pickup fees</dt><dd>{money(totals.pickupFees)}</dd></div></dl></article>;
 }
 export default function AdminReports({ terminals }) {
   const [draft, setDraft] = useState(defaultReportFilters);

@@ -8,6 +8,7 @@ import useFareQuote from '../features/rides/useFareQuote';
 import { TripMap, Category, QuoteStatus, RideCard, FareBreakdown } from '../features/rides/TripUi';
 import { money, statusText } from '../features/rides/format';
 import ProfileEditor from '../features/auth/ProfileEditor';
+import Avatar from '../features/auth/Avatar';
 import useNotifications from '../features/notifications/useNotifications';
 import NotificationInbox from '../features/notifications/NotificationInbox';
 import Modal from '../components/common/Modal';
@@ -99,7 +100,7 @@ export default function DriverTerminal() {
   }
   return <div className="workspace-shell driver-shell">
     <a className="driver-skip" href="#driver-main">Skip to content</a>
-    <header className="driver-header"><div className="driver-brand"><img src={logo} alt="" /><div><strong>TrisiKol <span>Driver</span></strong><small>{user.name}</small></div></div><div className="driver-header-actions"><button type="button" aria-label={`Notifications, ${unread} unread`} disabled={busy} onClick={() => navigate('Notifications')}><DriverIcon name="bell" />{unread > 0 && <span className="driver-unread">{unread > 99 ? '99+' : unread}</span>}</button><button type="button" aria-label="My profile" disabled={busy} onClick={() => navigate('Profile')}><DriverIcon name="profile" /></button></div></header>
+    <header className="driver-header"><div className="driver-brand"><img src={logo} alt="" /><div><strong>TrisiKol <span>Driver</span></strong><small>{user.name}</small></div></div><div className="driver-header-actions"><button type="button" aria-label={`Notifications, ${unread} unread`} disabled={busy} onClick={() => navigate('Notifications')}><DriverIcon name="bell" />{unread > 0 && <span className="driver-unread">{unread > 99 ? '99+' : unread}</span>}</button><button type="button" aria-label="My profile" disabled={busy} onClick={() => navigate('Profile')}><Avatar user={user} /></button></div></header>
     <main id="driver-main" className="driver-main" tabIndex={-1}>
       <div className="driver-page-heading"><div><p className="driver-eyebrow">{terminal?.name || 'TODA TERMINAL'}</p><h1>{labels[tab]}</h1></div>{state && <span className={`driver-status ${!state.vehicle.enabled ? 'driver-status--warning' : ''}`}>{!state.vehicle.enabled ? 'Suspended' : active ? 'On a trip' : state.position ? 'In queue' : 'Outside queue'}</span>}</div>
       {(error || result.error) && <div className="driver-alert" role="alert">{error || result.error}<DriverButton secondary onClick={result.refresh} disabled={busy}>Refresh state</DriverButton></div>}

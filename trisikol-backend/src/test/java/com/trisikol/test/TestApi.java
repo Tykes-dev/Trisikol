@@ -35,6 +35,22 @@ public class TestApi {
     public int login(String mobile, String password) throws Exception {
         return send("POST", "/auth/login", "mobile=" + mobile + "&password=" + URLEncoder.encode(password, StandardCharsets.UTF_8), true).statusCode();
     }
+    public HttpResponse<byte[]> avatar(byte[] image, boolean csrf) throws Exception {
+        String boundary = "test-" + java.util.UUID.randomUUID();
+        var body = new java.io.ByteArrayOutputStream();
+        body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"image\"; filename=\"photo.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        body.write(image); body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/avatar"))
+            .timeout(Duration.ofSeconds(20)).header("Content-Type", "multipart/form-data; boundary=" + boundary);
+        if (csrf) {
+            var token = JSON.readTree(send("GET", "/auth/csrf", null, false).body());
+            request.header(token.get("headerName").asText(), token.get("token").asText());
+        }
+        return client.send(request.PUT(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build(), HttpResponse.BodyHandlers.ofByteArray());
+    }
+    public HttpResponse<byte[]> avatar() throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/avatar")).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+    }
     public record Session(Account account, TestApi api) {}
     public static Session create(AccountService accounts, int port, Account.Role role, String mobile) throws Exception {
         var account = accounts.create("Isolated " + role, mobile, PASSWORD, role);

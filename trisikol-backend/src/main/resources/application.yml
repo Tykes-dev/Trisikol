@@ -1,6 +1,10 @@
 spring:
   application:
     name: trisikol-backend
+  servlet:
+    multipart:
+      max-file-size: 512KB
+      max-request-size: 600KB
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/trisikol}
     username: ${DB_USERNAME:trisikol}
