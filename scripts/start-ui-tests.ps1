@@ -1,3 +1,4 @@
+param([switch]$EmailDemo)
 $ErrorActionPreference = 'Stop'
 $previousJavaHome = $env:JAVA_HOME
 try {
@@ -13,7 +14,9 @@ try {
     if (-not $env:JAVA_HOME) { throw 'Set JAVA_HOME to a JDK 17 or newer.' }
     Push-Location (Join-Path $PSScriptRoot '../trisikol-backend')
     try {
-        & ./mvnw.cmd spring-boot:test-run '-Dspring-boot.run.main-class=com.trisikol.ui.UiTestServer'
+        $taskMain = if ($EmailDemo) { 'com.trisikol.ui.EmailUiTestServer' } else { 'com.trisikol.ui.UiTestServer' }
+        if ($EmailDemo) { Write-Host 'Isolated fake-email preview: API 8083, in-memory H2, no real email or Aiven. Use frontend port 5181.' }
+        & ./mvnw.cmd spring-boot:test-run "-Dspring-boot.run.main-class=$taskMain"
         if ($LASTEXITCODE -ne 0) { throw "UI test server exited with code $LASTEXITCODE." }
     } finally { Pop-Location }
 } finally { $env:JAVA_HOME = $previousJavaHome }

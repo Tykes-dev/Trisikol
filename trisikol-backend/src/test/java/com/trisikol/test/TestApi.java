@@ -18,7 +18,13 @@ public class TestApi {
     private final HttpClient client = HttpClient.newBuilder().cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
     public TestApi(int port) { this.port = port; }
     public HttpResponse<String> send(String method, String path, String body, boolean csrf) throws Exception {
+        Map<String, String> headers = path.matches("/admin/accounts/[0-9]+/(reset-password|email)") && (method.equals("POST") || method.equals("PUT"))
+            ? Map.of("Idempotency-Key", java.util.UUID.randomUUID().toString()) : Map.of();
+        return send(method, path, body, csrf, headers);
+    }
+    public HttpResponse<String> send(String method, String path, String body, boolean csrf, Map<String, String> headers) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api" + path)).timeout(Duration.ofSeconds(20));
+        headers.forEach(request::header);
         if (csrf) {
             var token = JSON.readTree(send("GET", "/auth/csrf", null, false).body());
             request.header(token.get("headerName").asText(), token.get("token").asText());
@@ -33,7 +39,7 @@ public class TestApi {
         return response.body().isBlank() ? null : JSON.readTree(response.body());
     }
     public int login(String mobile, String password) throws Exception {
-        return send("POST", "/auth/login", "mobile=" + mobile + "&password=" + URLEncoder.encode(password, StandardCharsets.UTF_8), true).statusCode();
+        return send("POST", "/auth/login", "mobile=" + URLEncoder.encode(mobile, StandardCharsets.UTF_8) + "&password=" + URLEncoder.encode(password, StandardCharsets.UTF_8), true).statusCode();
     }
     public HttpResponse<byte[]> avatar(byte[] image, boolean csrf) throws Exception {
         String boundary = "test-" + java.util.UUID.randomUUID();

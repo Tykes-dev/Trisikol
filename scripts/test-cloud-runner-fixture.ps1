@@ -2,7 +2,18 @@
 $ErrorActionPreference = 'Stop'
 $taskWorkspace = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $taskBackend = Join-Path $taskWorkspace 'trisikol-backend'
-$taskJava = Join-Path $env:JAVA_HOME 'bin/java.exe'
+$taskJavaHome = $env:JAVA_HOME
+if (-not $taskJavaHome) {
+    $taskCompiler = Get-Command javac -ErrorAction SilentlyContinue
+    if ($taskCompiler) { $taskJavaHome = Split-Path (Split-Path $taskCompiler.Source) }
+    else {
+        $taskCompiler = Get-ChildItem (Join-Path $env:USERPROFILE '.vscode/extensions/redhat.java-*/jre/*/bin/javac.exe') -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+        if ($taskCompiler) { $taskJavaHome = Split-Path (Split-Path $taskCompiler.FullName) }
+    }
+}
+if (-not $taskJavaHome) { throw 'Set JAVA_HOME to a JDK first.' }
+$taskJava = Join-Path $taskJavaHome 'bin/java.exe'
 if (-not (Test-Path -LiteralPath $taskJava)) { throw 'Set JAVA_HOME to a JDK first.' }
 if (Get-NetTCPConnection -LocalPort 8081 -State Listen -ErrorAction SilentlyContinue) { throw 'Port 8081 is occupied. No process was stopped.' }
 $taskFixtureClass = Join-Path $taskBackend 'target/test-classes/com/trisikol/ui/CloudE2eFixtureServer.class'
@@ -47,5 +58,5 @@ function Read-Host {
 }
 try {
     Start-Fixture
-    & (Join-Path $PSScriptRoot 'test-cloud-e2e.ps1') -IsolatedFixture -ApiPort 8081 -RestartFixture { Stop-Fixture; Start-Fixture }
+    & (Join-Path $PSScriptRoot 'test-cloud-e2e.ps1') -IsolatedFixture -ApiPort 8081 -RemotePickup -RestartFixture { Stop-Fixture; Start-Fixture }
 } finally { Stop-Fixture; $env:TRISIKOL_E2E_FIXTURE_ID = $taskPreviousFixtureId }

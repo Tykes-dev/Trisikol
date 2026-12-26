@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.0.6</version>
+		<version>4.2.1</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.trisikol</groupId>
@@ -32,6 +32,7 @@
 		<h2.version>2.5.250</h2.version>
 	</properties>
 	<dependencies>
+		<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-mail</artifactId></dependency>
 		<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
 		<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
 		<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-flyway</artifactId></dependency>
@@ -63,6 +64,13 @@
 		</dependency>
 	</dependencies>
 
+	<!-- Separate artifact avoids replacing a jar held by the running desktop preview. -->
+	<profiles>
+		<profile>
+			<id>production-package</id>
+			<build><finalName>trisikol-api</finalName></build>
+		</profile>
+	</profiles>
 	<build>
 		<plugins>
 			<plugin>

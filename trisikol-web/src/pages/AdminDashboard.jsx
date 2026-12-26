@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../features/auth/AuthContext';
 import useLogout from '../features/auth/useLogout';
 import CreateDriverAccount from '../features/admin/CreateDriverAccount';
+import AdminAccounts from '../features/admin/AdminAccounts';
 import { FareEditor, TerminalEditor, VehicleEditor } from '../features/admin/AdminForms';
 import { AdminButton, AdminDialog, AdminEmpty, AdminIcon, AdminMetric } from '../features/admin/AdminUi';
 import { filterDrivers, filterRides, terminalName } from '../features/admin/adminView';
@@ -23,6 +24,7 @@ const pages = [
   { id: 'Queue', label: 'Live queue', short: 'Queue', icon: 'queue', description: 'See the waiting order at the selected TODA.' },
   { id: 'Trips', label: 'Ride logs', short: 'Logs', icon: 'trips', description: 'Review the latest 100 trips across all TODAs.' },
   { id: 'Settings', label: 'TODA settings', short: 'Settings', icon: 'settings', description: 'Manage terminal details and traceable fare revisions.' },
+  { id: 'Accounts', label: 'User accounts', icon: 'profile', description: 'Recover passenger and driver accounts with reauthentication and an audit trail.' },
   { id: 'Overview', label: 'Overview', icon: 'overview', description: 'Saved operational totals across all TODAs.' },
   { id: 'Reports', label: 'Analytics & reports', icon: 'overview', description: 'Date-filtered cash-trip analytics and exportable reports.' },
   { id: 'Notifications', label: 'Notifications', icon: 'bell', description: 'Your saved in-app updates and alerts.' },
@@ -153,6 +155,7 @@ export default function AdminDashboard() {
         {[['Trips', summary.rides, 'trips'], ['Completed', summary.completed, 'check'], ['Queued drivers', summary.queuedDrivers, 'queue'], ['Cash collected', money(summary.cashCollected), 'cash'], ['Driver net earnings', money(summary.driverNet), 'drivers'], ['Platform fees due', money(summary.platformDue), 'cash']].map(([label, value, icon]) => <AdminMetric key={label} label={label} value={value} icon={icon} />)}
       </div><p className="admin-notice">Cash amounts come from completed trips. Platform fees are recorded as due, not remitted. Electronic payments and settlement are not connected.</p></>}
       {tab === 'Profile' && <div className="admin-profile"><ProfileEditor /></div>}
+      {tab === 'Accounts' && <AdminAccounts onBusyChange={setMutationBusy} />}
       {tab === 'Reports' && <AdminReports terminals={terminals} />}
       {tab === 'Notifications' && <div className="admin-panel admin-notifications"><NotificationInbox result={notifications} /></div>}
     </main>

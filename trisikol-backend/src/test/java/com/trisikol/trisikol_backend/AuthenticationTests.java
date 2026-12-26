@@ -60,7 +60,12 @@ class AuthenticationTests {
         var me = browser.get("/auth/me");
         assertEquals(200, me.statusCode());
         assertEquals("PASSENGER", json.readTree(me.body()).get("role").asText());
-        assertFalse(me.body().contains("password"));
+        var profile = json.readTree(me.body());
+        assertFalse(profile.has("password"));
+        assertFalse(profile.has("passwordHash"));
+        assertFalse(me.body().contains(PASSWORD));
+        assertFalse(me.body().contains(saved.getPasswordHash()));
+        assertFalse(profile.get("passwordChangeRequired").asBoolean());
         assertEquals(200, browser.get("/passenger/profile").statusCode());
         assertEquals(403, browser.get("/admin/profile").statusCode());
         assertEquals(403, browser.get("/driver/profile").statusCode());

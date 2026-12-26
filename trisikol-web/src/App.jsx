@@ -6,6 +6,7 @@ import ProtectedRoute from './features/auth/ProtectedRoute';
 import AppErrorBoundary from './components/common/AppErrorBoundary';
 
 const Login = lazy(() => import('./pages/Login'));
+const AccountEmailAction = lazy(() => import('./pages/AccountEmailAction'));
 const PassengerHome = lazy(() => import('./pages/PassengerHome'));
 const DriverTerminal = lazy(() => import('./pages/DriverTerminal'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
@@ -20,6 +21,7 @@ function App() {
 
         {/* The actual screens */}
         <Route path="/login" element={<Login />} />
+        <Route path="/account-email" element={<AccountEmailAction />} />
         <Route path="/passenger" element={<ProtectedRoute role="PASSENGER"><PassengerHome /></ProtectedRoute>} />
         <Route path="/driver" element={<ProtectedRoute role="DRIVER"><DriverTerminal /></ProtectedRoute>} />
 

@@ -14,6 +14,10 @@ import static org.junit.jupiter.api.Assertions.*;
     "spring.datasource.url=jdbc:h2:mem:account-settings-tests;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
     "spring.servlet.multipart.max-file-size=512KB", "spring.servlet.multipart.max-request-size=600KB"})
 class AccountSettingsTests {
+    @org.springframework.test.context.DynamicPropertySource
+    static void disposableMysql(org.springframework.test.context.DynamicPropertyRegistry properties) {
+        com.trisikol.test.DisposableMysql.register(properties);
+    }
     @Value("${local.server.port}") int port;
     @Autowired AccountService accounts;
     static int next = 9100;

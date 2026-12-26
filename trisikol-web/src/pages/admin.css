@@ -215,6 +215,13 @@
   .admin-notice { padding: 12px; }
 }
 .terminal-location-picker { min-width: 0; }
+.admin-account-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 16px; margin: 18px 0; }
+.admin-account-search { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.admin-account-search .field { flex: 1 1 180px; min-width: 0; }
+.admin-account-search input, .admin-account-search select { width: 100%; box-sizing: border-box; min-height: 44px; font: inherit; }
+.admin-account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.admin-account-email, .admin-recovery-result code { overflow-wrap: anywhere; }
+.admin-recovery-result code { display: block; padding: 16px; background: #f4eae0; font-size: 18px; user-select: all; }
 .terminal-location-picker > p { line-height: 1.5; }
 .terminal-location-map { width: 100%; height: clamp(280px, 45dvh, 420px); border-radius: 12px; z-index: 0; }
 .terminal-map-centre { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 450; pointer-events: none; font: bold 28px/1 sans-serif; color: #381414; text-shadow: 0 0 3px #fff; }

@@ -1,0 +1,16 @@
+# Allow-list: never send secrets, local databases, fixtures or Git history to Docker.
+**
+!Dockerfile
+!deployment/
+!deployment/start-api.sh
+!trisikol-backend/
+!trisikol-backend/pom.xml
+!trisikol-backend/src/
+!trisikol-backend/src/main/
+!trisikol-backend/src/main/**
+trisikol-backend/src/main/resources/application-local.*
+**/.env*
+**/secrets/**
+**/*.pem
+**/*.key
+**/*.p12

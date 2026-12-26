@@ -1,5 +1,21 @@
 # Owner recovery and managed test users
 
+## Remove an unused passenger (owner-only)
+
+When explicitly authorized to remove an exact passenger mobile, run:
+
+```powershell
+.\scripts\manage-aiven-accounts.ps1 -Action DeleteUnusedPassenger -Mobile 09951332253
+```
+
+The mobile above is the owner's explicitly requested target, not a default/test seed. Type the exact `DELETE UNUSED PASSENGER 09951332253` confirmation and enter the Aiven database password privately. Never put that password in command arguments or chat.
+
+This command performs verified TLS preflight, locks the exact account and refuses non-passengers. It inspects exported foreign-key references, including future/unknown references and cascading relationships. Quotes, trips, financial records, notifications, audit history or managed test registration prevent deletion. Nothing is deleted on refusal. There is no cascading trip/history cleanup, schema migration, database reset, role promotion or public HTTP deletion endpoint.
+
+Only an unused account and its own private avatar/password-reset/email-token rows can be removed, in one transaction. Missing accounts report `NOT FOUND`; success reports `DELETED UNUSED ACCOUNT` after commit. Deletion cannot be undone without a backup; no local password-hash or token backup is created. Sign out of stale sessions before registering the number again. Do not disable foreign keys or remove history to bypass a refusal; recover that account instead.
+
+Verified locally: all 14 owner-maintenance tests passed, including exact-target/private-data deletion, wrong-role/input rejection, preserved quote/trip history and unknown cascading-reference refusal. The Java helper's 35 offline safety checks and PowerShell parsing passed. These checks used isolated H2, not Aiven: they do not mean the cloud account was deleted or that MySQL metadata/deletion was executed. Cloud execution still requires private credential entry.
+
 These are explicit **database-owner commands**, not HTTP endpoints or automatic
 startup actions. They reuse the ignored connection JSON and CA, verify TLS, and
 ask for the Aiven database password at a hidden prompt. Aiven must be Running,

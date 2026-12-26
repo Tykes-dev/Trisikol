@@ -1,6 +1,8 @@
 param(
     [switch]$CheckOnly,
-    [switch]$NoBrowser
+    [switch]$NoBrowser,
+    [switch]$EnableEmail,
+    [string]$PublicBaseUrl = 'http://127.0.0.1:5176'
 )
 $ErrorActionPreference = 'Stop'
 $taskRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -23,7 +25,10 @@ function Test-PreviewApi([string]$Url) {
     try {
         $taskResponse = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 3
         $taskToken = $taskResponse.Content | ConvertFrom-Json
-        return $taskResponse.StatusCode -eq 200 -and $taskToken.headerName -eq 'X-CSRF-TOKEN' -and -not [string]::IsNullOrWhiteSpace($taskToken.token)
+        if ($taskResponse.StatusCode -ne 200 -or $taskToken.headerName -ne 'X-CSRF-TOKEN' -or [string]::IsNullOrWhiteSpace($taskToken.token)) { return $false }
+        $taskHealth = (Invoke-WebRequest -Uri ($Url -replace '/auth/csrf$', '/health') -UseBasicParsing -TimeoutSec 3).Content | ConvertFrom-Json
+        $taskEmail = (Invoke-WebRequest -Uri ($Url -replace '/csrf$', '/email-info') -UseBasicParsing -TimeoutSec 3).Content | ConvertFrom-Json
+        return $taskHealth.status -eq 'UP' -and $null -ne $taskEmail.available -and $null -ne $taskEmail.registrationRequiresEmail
     } catch { return $false }
 }
 function Test-PreviewWeb {
@@ -41,8 +46,10 @@ function Start-PreviewBrowserWatcher {
                 $api = Invoke-WebRequest 'http://127.0.0.1:8082/api/auth/csrf' -UseBasicParsing -TimeoutSec 3
                 $page = Invoke-WebRequest 'http://127.0.0.1:5176/login' -UseBasicParsing -TimeoutSec 3
                 $proxy = Invoke-WebRequest 'http://127.0.0.1:5176/api/auth/csrf' -UseBasicParsing -TimeoutSec 3
+                $health = (Invoke-WebRequest 'http://127.0.0.1:5176/api/health' -UseBasicParsing -TimeoutSec 3).Content | ConvertFrom-Json
+                $email = (Invoke-WebRequest 'http://127.0.0.1:5176/api/auth/email-info' -UseBasicParsing -TimeoutSec 3).Content | ConvertFrom-Json
                 $token = $proxy.Content | ConvertFrom-Json
-                if ($api.StatusCode -eq 200 -and $page.StatusCode -eq 200 -and $page.Content -match '<title>TrisiKol</title>' -and $token.headerName -eq 'X-CSRF-TOKEN' -and $token.token) {
+                if ($api.StatusCode -eq 200 -and $page.StatusCode -eq 200 -and $page.Content -match '<title>TrisiKol</title>' -and $token.headerName -eq 'X-CSRF-TOKEN' -and $token.token -and $health.status -eq 'UP' -and $null -ne $email.available) {
                     Start-Process 'http://127.0.0.1:5176/login'
                     return
                 }
@@ -69,13 +76,19 @@ try {
         [pscustomobject]@{ BackendReady=$taskApiReady; FrontendReady=$taskWebReady; BrowserUrl=$taskWebUrl }
         return
     }
+    if ($EnableEmail -and $taskApiReady) {
+        try { $taskEmailInfo = Invoke-RestMethod 'http://127.0.0.1:8082/api/auth/email-info' -TimeoutSec 3 }
+        catch { throw 'Cannot confirm email configuration on the running backend. Stop its terminal with Ctrl+C and rerun this launcher with -EnableEmail. No process was stopped.' }
+        if (-not $taskEmailInfo.available) { throw 'The running backend has email disabled or unavailable. Stop its terminal with Ctrl+C, then rerun with -EnableEmail. No process was stopped.' }
+        Write-Host 'Reusing email-enabled backend. This configuration check does not prove mailbox delivery.'
+    }
     Write-Host 'Combined startup: frontend + backend. No separate startup file is needed.'
     Write-Host "Application address: $taskWebUrl"
     Write-Host 'The browser opens only after the frontend and its backend connection are ready.'
     if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { throw 'Node.js/npm is required. Install Node.js before starting the preview.' }
     if (-not (Test-Path -LiteralPath (Join-Path $taskRoot 'trisikol-web/node_modules') -PathType Container)) { throw 'Frontend dependencies are missing. Run npm ci inside trisikol-web first.' }
     if (-not $taskApiReady) {
-        if (Test-PreviewPort 8082) { throw 'Port 8082 is occupied but does not respond as the TrisiKol API. No process was stopped.' }
+        if (Test-PreviewPort 8082) { throw 'Port 8082 is occupied by an older/unhealthy API or another service. Stop the OLD backend terminal with Ctrl+C, then rerun this launcher to rebuild the latest code. No process was stopped.' }
         foreach ($taskPrivateFile in @('secrets/aiven-connection.json','secrets/aiven-ca.pem')) {
             if (-not (Test-Path -LiteralPath (Join-Path $taskRoot $taskPrivateFile) -PathType Leaf)) { throw "Missing $taskPrivateFile. Complete private Aiven setup first." }
         }
@@ -110,7 +123,7 @@ try {
         Write-Host 'Enter the Aiven DATABASE password at the prompt below (typed characters are hidden). This is not your app login password.'
         Write-Host 'Aiven must be Running. TLS validation and pending migrations run during normal startup.'
         Write-Host 'The browser opens after both services are ready. Keep this window open; Ctrl+C stops this run.'
-        & (Join-Path $PSScriptRoot 'start-aiven-backend.ps1')
+        & (Join-Path $PSScriptRoot 'start-aiven-backend.ps1') -EnableEmail:$EnableEmail -PublicBaseUrl $PublicBaseUrl
         return
     } else { Write-Host 'Using the already-running TrisiKol API on port 8082.' }
     # An existing frontend may have been unhealthy only because its API was stopped.

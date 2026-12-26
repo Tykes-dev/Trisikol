@@ -13,8 +13,10 @@ export default function AuthProvider({ children }) {
       .catch((failure) => { if (active) { setUser(null); setError(failure.status === 401 ? '' : failure.message); } })
       .finally(() => { if (active) setLoading(false); });
     const expired = () => setUser(null);
+    const passwordRequired = () => setRetry(value => value + 1);
     window.addEventListener('auth-expired', expired);
-    return () => { active = false; window.removeEventListener('auth-expired', expired); };
+    window.addEventListener('password-change-required', passwordRequired);
+    return () => { active = false; window.removeEventListener('auth-expired', expired); window.removeEventListener('password-change-required', passwordRequired); };
   }, [retry]);
   const signIn = async (mobile, password) => {
     await api('/auth/login', { method: 'POST', form: true, body: { mobile, password } });

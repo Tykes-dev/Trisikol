@@ -4,7 +4,7 @@ param(
     [switch]$Offline,
     [switch]$StartBackend,
     [switch]$BootstrapAdmin,
-    [ValidateSet('list-admins', 'reset-admin', 'setup-test-users', 'reset-test-passwords')][string]$OwnerAction,
+    [ValidateSet('list-admins', 'reset-admin', 'setup-test-users', 'reset-test-passwords', 'delete-unused-passenger')][string]$OwnerAction,
     [string]$Mobile
 )
 $ErrorActionPreference = 'Stop'
@@ -96,7 +96,14 @@ try {
     if ($OwnerAction) {
         Write-Host "Database-owner operation: $OwnerAction. This uses your Aiven database credentials, not a public recovery endpoint."
         if ($OwnerAction -eq 'list-admins') { Write-Host 'Read-only administrator mobile/role listing. No passwords or hashes will be displayed.' }
+        elseif ($OwnerAction -eq 'delete-unused-passenger') { Write-Host 'Exact-target unused passenger deletion only. No migrations, trip/history deletion or database reset. This cannot be undone without a backup.' }
         else { Write-Host 'After verified TLS, additive migrations may run. No database clean/reset or local H2 access will occur.' }
+        if ($OwnerAction -eq 'delete-unused-passenger') {
+            if ($Mobile -notmatch '^09[0-9]{9}$') { throw 'Specify the exact passenger mobile using -Mobile.' }
+            Write-Host "Target passenger: $Mobile. Refuses accounts with quotes, trips, financial/audit history, managed test registration or other protected references."
+            if ((Read-Host "Type DELETE UNUSED PASSENGER $Mobile to continue") -cne "DELETE UNUSED PASSENGER $Mobile") { throw 'Deletion cancelled. No cloud connection was attempted.' }
+            $env:TRISIKOL_OWNER_MOBILE = $Mobile
+        }
         if ($OwnerAction -eq 'reset-admin') {
             if (-not $Mobile) { $Mobile = Read-Host 'Existing ADMIN mobile (use ListAdmins first if unsure)' }
             if ($Mobile -notmatch '^09[0-9]{9}$') { throw 'Use the exact existing admin mobile: 11 digits starting with 09.' }

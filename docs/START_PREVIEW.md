@@ -6,6 +6,8 @@ This is the **combined frontend + backend launcher**. You do not need to run `st
 
 ## Local preview versus public hosting
 
+For optional real Gmail verification/recovery, first stop an email-disabled backend with Ctrl+C, then run `Start-TrisiKol.cmd -EnableEmail` from PowerShell. The same launcher prompts locally for the dedicated Gmail sender, its hidden app password and the Aiven database password. It saves none of them. Default double-click startup keeps sending disabled for a newly started backend. See [email setup and mailbox checks](EMAIL_VERIFICATION_AND_RECOVERY.md). Local inbox links work only on this PC; this is not public email-enabled hosting.
+
 The frontend serves the screens; the backend handles login, permissions, booking, and database access. They can start in either order, but a functioning application needs both available. The launcher waits for both to avoid opening a broken login page.
 
 For a public deployment, both the frontend and backend must be hosted, with the backend's database credentials configured as server-side secrets. Visitors only open the public application URL and use application accounts. You do not start your PC or this launcher for each visitor. Hosting the frontend alone while leaving the backend on localhost is not a complete deployment. A hosted backend must remain available; sleep/cold-start behavior depends on the selected hosting plan.
@@ -25,5 +27,7 @@ Read-only diagnostics (does not start services/open a browser or request a passw
 ```powershell
 .\scripts\start-preview.ps1 -CheckOnly
 ```
+
+The launcher now requires database health and the current email endpoint contract, not just a responding login/CSRF endpoint. It refuses to reuse a stale backend; stop the old backend using Ctrl+C and rerun to rebuild. For a detailed read-only result before manual QA, run `scripts/test-preview-readiness.ps1 -RequireEmail`; see [the role-flow checklist](MANUAL_ROLE_QA.md). An email configuration pass still needs an actual inbox test.
 
 To run without automatically opening a browser, use `-NoBrowser`. The preview remains a local responsive web application backed by Aiven, not a public deployment or native mobile package.

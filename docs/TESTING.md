@@ -1,5 +1,14 @@
 # Testing TrisiKol
 
+For the current database schema, constraints and isolated test commands, see
+[Database blueprint](DATABASE_BLUEPRINT.md). The latest local retry/security
+results and remaining release checks are in
+[Idempotency and security review](IDEMPOTENCY_SECURITY_REVIEW.md).
+
+## Current local acceptance test
+
+Use [the ordered passenger/driver/admin QA checklist](MANUAL_ROLE_QA.md) for the Aiven-backed preview on **5176**. Run `Start-TrisiKol.cmd -EnableEmail`, then `scripts/test-preview-readiness.ps1 -RequireEmail` after startup. Older local-H2 startup instructions and dated evidence below are historical/alternative setups, not the current cloud-preview command.
+
 Current cloud workflow, mobile picker and loading checks are documented in
 [Cloud E2E and mobile](CLOUD_E2E_AND_MOBILE.md). Full multi-role Aiven restart
 verification is pending private owner input; passing isolated tests is not cloud evidence.

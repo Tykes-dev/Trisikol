@@ -48,9 +48,11 @@ public class AccountService {
         }
         account.resetPassword(passwords.encode(newPassword)); accounts.saveAndFlush(account);
     }
-    public record View(Long id, String name, String mobile, Account.Role role, java.time.Instant avatarUpdatedAt) {
+    public record View(Long id, String name, String mobile, Account.Role role, java.time.Instant avatarUpdatedAt,
+            String email, String pendingEmail, java.time.Instant emailVerifiedAt, boolean emailVerificationRequired, boolean passwordChangeRequired) {
         public static View of(Account account) {
-            return new View(account.getId(), account.getName(), account.getMobile(), account.getRole(), account.getAvatarUpdatedAt());
+            return new View(account.getId(), account.getName(), account.getMobile(), account.getRole(), account.getAvatarUpdatedAt(),
+                account.getVerifiedEmail(), account.getPendingEmail(), account.getEmailVerifiedAt(), account.isEmailVerificationRequired(), account.isPasswordChangeRequired());
         }
     }
 }

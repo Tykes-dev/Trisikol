@@ -4,6 +4,7 @@ import { api } from '../../services/api';
 import { preparePhoto } from './profilePhoto';
 import Avatar from './Avatar';
 import Button from '../../components/common/Button';
+import EmailSettings from './EmailSettings';
 
 export default function ProfileEditor() {
   const { user, updateProfile, refreshProfile } = useAuth();
@@ -56,6 +57,7 @@ export default function ProfileEditor() {
       <small id="mobile-safety-note">Mobile changes stay locked until phone verification is connected. Role and driver/vehicle details cannot be self-edited here.</small>
       <Button type="submit" disabled={busy}>Save details</Button>
     </form>
+    <EmailSettings />
     <form onSubmit={password}><h2>Account security</h2>
       <p>Changing your password signs you out and revokes other sessions on their next request.</p>
       <label className="field">Current password<input required type="password" autoComplete="current-password" value={currentPassword} disabled={busy} onChange={(event) => setCurrentPassword(event.target.value)} /></label>

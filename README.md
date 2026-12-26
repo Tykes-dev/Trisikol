@@ -1,5 +1,13 @@
 # TrisiKol
 
+Hosting preparation: [Vercel + Java API deployment checklist](docs/DEPLOYMENT.md). Configuration is prepared; no public deployment or hosted acceptance test has been completed.
+
+Admin-assisted passenger/driver recovery: [User accounts, temporary passwords and verified-email replacement](docs/ADMIN_ACCOUNT_RECOVERY.md). Requires a normal backend restart to apply V13; no cloud account was reset during implementation.
+
+Email verification/recovery is implemented with isolated fake-sender tests; real
+sending is opt-in with `Start-TrisiKol.cmd -EnableEmail` (private credential prompts; delivery still needs a real mailbox check). See [email verification and recovery](docs/EMAIL_VERIFICATION_AND_RECOVERY.md)
+for behavior, security limits, activation and what has not been verified.
+
 TrisiKol is a portfolio project for tricycle bookings and TODA terminal management,
 using a React/Vite client and a Spring Boot API. It is under active development.
 The current client is a responsive web application; it is not a Flutter or native

@@ -19,3 +19,13 @@
 .profile-success, .profile-error, .profile-safety-note { border-radius: 10px; padding: 12px 14px; background: #f3eee7; }
 .profile-error { color: #8e2929; background: #fff0ec; }
 @media(max-width:400px) { .profile-photo-panel { flex-direction: column; } .profile-settings form, .profile-photo-panel { padding: 16px; } }
+.email-action-page { min-height: 100dvh; padding: 24px 16px; display: grid; place-items: center; background: #f8f2eb; color: #4d1a1a; }
+.email-action-card { width: min(100%, 440px); background: white; border-radius: 20px; padding: 24px; box-sizing: border-box; overflow-wrap: anywhere; }
+.email-action-card button, .email-action-card a { display: block; min-height: 44px; margin-top: 12px; }
+.email-settings button, .email-action-card button { min-height: 46px; padding: 10px 14px; border: 1px solid #ceb9a5; border-radius: 10px; background: #fff; color: #4d1a1a; font: 600 14px system-ui,sans-serif; cursor: pointer; }
+.email-settings button[type=submit], .email-action-card button[type=submit] { background: #4d1a1a; color: white; }
+.email-settings button:disabled { opacity: .5; cursor: not-allowed; }
+.email-settings details { padding: 12px; border: 1px solid #e6dacf; border-radius: 10px; }
+.email-settings details[open] { display: grid; gap: 12px; }
+.email-settings summary { min-height: 34px; cursor: pointer; font-weight: 600; }
+.email-action-page > .profile-settings > header h1 { font-size: 26px; line-height: 1.2; }

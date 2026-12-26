@@ -1,0 +1,54 @@
+# Hosted API only. Never use the desktop/local profiles on a public service.
+spring:
+  config:
+    import: classpath:application-email.yml
+  datasource:
+    url: jdbc:mysql://${DB_HOST}:${DB_PORT}/${DB_NAME}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 3
+      minimum-idle: 1
+      data-source-properties:
+        sslMode: VERIFY_IDENTITY
+        trustCertificateKeyStoreUrl: ${TRISIKOL_AIVEN_TRUSTSTORE_URL}
+        trustCertificateKeyStoreType: PKCS12
+        trustCertificateKeyStorePassword: ${TRISIKOL_AIVEN_TRUSTSTORE_PASSWORD}
+        fallbackToSystemTrustStore: false
+        allowPublicKeyRetrieval: false
+        paranoid: true
+        connectTimeout: 10000
+        socketTimeout: 15000
+        connectionTimeZone: UTC
+        forceConnectionTimeZoneToSession: true
+  flyway:
+    clean-disabled: true
+    baseline-on-migrate: false
+server:
+  address: 0.0.0.0
+  port: ${PORT:8080}
+  # Remain conservative until the chosen host's trusted proxy chain is known.
+  request:
+    header:
+      forwarded:
+        strategy: none
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+  servlet:
+    session:
+      tracking-modes: cookie
+      cookie:
+        http-only: true
+        secure: true
+        same-site: lax
+        path: /
+trisikol:
+  email:
+    public-base-url: ${TRISIKOL_PUBLIC_BASE_URL}
+  recovery:
+    local-outbox: false
+  dispatch:
+    require-location: true
