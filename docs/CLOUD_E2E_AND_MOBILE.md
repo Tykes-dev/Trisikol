@@ -1,5 +1,19 @@
 # Cloud workflow, mobile booking and loading checks
 
+## Pickup fees and feedback validation (2026-10-19)
+
+The workflow runner now requires pickup-fee-capable backend code before creating test records. It creates deterministic fare revisions **only for its newly created synthetic TODA** (PHP 40 base for 1 km, PHP 10 per additional started km, PHP 1 app fee per started km, PHP 1 pickup fee per started 500 m after 100 m free). After quoting, it revises that fixture's app/pickup rates to PHP 2 and verifies that the issued quote, completed receipt and saved accounting retain the original prices. Existing operator policies are untouched.
+
+It checks separate app/pickup fee totals, unchanged driver matrix-fare earnings, zero walk-in fees, rating prompts and 1–5-star validation, driver-role rejection, conflicting rating rejection, cancelled-trip rating rejection, idempotent rating retries, and persistence across an actual backend restart. Evidence JSON has `schemaVersion: 2`, fee components, record IDs and a `remotePickupTested` flag; no passwords, session cookies or mobile numbers are saved.
+
+The isolated runner automatically exercises a **nonzero remote-pickup fee** using stub routing. Cloud mode keeps the original approved forward demo route and terminal pickup by default. `test-cloud-e2e.ps1 -RemotePickup` explicitly opts into both directions between the same two synthetic pins (app pickup at `15.22,120.56`, destination at `15.21608,120.549433`, terminal-to-pickup in the opposite direction). Review/approve those external routing requests before using that switch. A default cloud pass does not prove remote-pickup routing.
+
+For cloud testing, restart the latest backend privately with `scripts/start-aiven-backend.ps1`, then run `scripts/test-cloud-e2e.ps1` in another PowerShell window. The test prompts for the **test administrator's application password**, not the Aiven database password. Keep that window open for its explicit backend-restart checkpoint. A database password is not sufficient to authenticate the role workflow, and the runner never resets account credentials.
+
+Verified on 2026-10-19: 85 backend tests passed; 14 focused frontend receipt/report/feedback tests passed; PowerShell syntax checks and `git diff --check` passed. The updated isolated workflow passed with nonzero pickup fees, a post-quote policy revision and an actual restart. Local evidence: ignored `artifacts/cloud-e2e/335841896427.json` (`ISOLATED_H2`, `schemaVersion: 2`, `remotePickupTested: true`, `restartVerified: true`). No Aiven records were changed during this verification.
+
+This is validation tooling, not public deployment or email verification/recovery. An isolated `ISOLATED_H2` success is not an `AIVEN_MYSQL` success. The cloud run still awaits the owner's private application login and explicit backend restart. Older dated milestones below are historical.
+
 ## Verified versus pending (2026-10-18)
 
 - Backend: 71 passing isolated tests from the preceding backend run. Frontend: 44 passing tests, lint and production build after the reliability improvements.

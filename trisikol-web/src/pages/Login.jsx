@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import Button from '../components/common/Button';
 import InputField from '../components/common/InputField';
@@ -14,6 +14,14 @@ export default function Login() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resetCode, setResetCode] = useState('');
   const [recoveryInfo, setRecoveryInfo] = useState(null);
+  const [email, setEmail] = useState('');
+  const [emailInfo, setEmailInfo] = useState(null);
+  useEffect(() => {
+    let active = true;
+    api('/auth/email-info').then(info => { if (active) setEmailInfo(info); })
+      .catch(() => { if (active) setEmailInfo({ available: false, failed: true }); });
+    return () => { active = false; };
+  }, []);
   const navigate = useNavigate();
   const { user, loading, signIn } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -37,9 +45,10 @@ export default function Login() {
     if (password !== confirmPassword) { setMessage('Passwords do not match.'); return; }
     setBusy(true); setMessage('');
     try {
-      await api('/auth/register', { method: 'POST', body: { name, mobile: normalizedMobile(), password } });
+      await api('/auth/register', { method: 'POST', body: { name, mobile: normalizedMobile(), password,
+        ...(emailInfo?.available ? { email } : {}) } });
       setPassword(''); setConfirmPassword(''); setAuthMode('login');
-      setMessage('Passenger account created. Sign in to continue.');
+      setMessage(emailInfo?.available ? 'Passenger account created. Check your email for a verification link. Sign in to manage verification; verify before booking.' : 'Passenger demo account created. Email sending is disabled. Sign in to continue.');
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
   };
@@ -49,8 +58,12 @@ export default function Login() {
     if (busy) return;
     setBusy(true); setMessage('');
     try {
-      const response = await api('/auth/forgot-password', { method: 'POST', body: { mobile: normalizedMobile() } });
-      setMessage(response.message); setAuthMode('reset'); setPassword(''); setConfirmPassword(''); setResetCode('');
+      const response = await api(recoveryInfo?.emailAvailable ? '/auth/email/forgot-password' : '/auth/forgot-password', {
+        method: 'POST', body: recoveryInfo?.emailAvailable ? { email } : { mobile: normalizedMobile() },
+      });
+      setMessage(response.message);
+      if (!recoveryInfo?.emailAvailable) setAuthMode('reset');
+      setPassword(''); setConfirmPassword(''); setResetCode('');
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
   };
@@ -78,6 +91,7 @@ export default function Login() {
     setConfirmPassword('');
     setMessage('');
     setResetCode('');
+    setEmail('');
   };
 
   if (loading) return <p role="status">Checking your session…</p>;
@@ -181,6 +195,7 @@ export default function Login() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+              {emailInfo?.available && <InputField label="Email address" icon="ti-mail" type="email" autoComplete="email" required maxLength={254} placeholder="you@example.com" value={email} onChange={event => setEmail(event.target.value)} />}
               <InputField
                 label="Confirm Password"
                 icon="ti-lock-check"
@@ -191,7 +206,8 @@ export default function Login() {
               />
 
               <p style={{ fontSize: '12px' }}>Passenger signup. Use at least 12 password characters. Driver accounts are created by an administrator.</p>
-              <Button type="submit" disabled={busy}>{busy ? 'Creating account…' : 'Sign Up'}</Button>
+              {!emailInfo?.available && <p style={{ fontSize: '12px' }}>{emailInfo?.failed ? 'Unable to check email availability. Reload before signing up.' : emailInfo?.registrationRequiresEmail ? 'Email verification is required, but the sender is unavailable. Signup is temporarily paused.' : 'Email sending is disabled; demo signup does not verify email or phone ownership.'}</p>}
+              <Button type="submit" disabled={busy || !emailInfo || emailInfo.failed || (emailInfo.registrationRequiresEmail && !emailInfo.available)}>{busy ? 'Creating account…' : 'Sign Up'}</Button>
 
               <p style={{ textAlign:'center', fontSize:'13px', color:'rgba(56,20,20,0.4)', marginTop:'20px' }}>
                 Already have an account?{' '}
@@ -202,21 +218,21 @@ export default function Login() {
             <form onSubmit={handleForgotPassword}>
               <div style={{ background:'rgba(187,162,136,0.12)', border:'1px solid rgba(187,162,136,0.35)', borderRadius:'14px', padding:'14px', marginBottom:'18px' }}>
                 <p style={{ margin:0, color:'rgba(56,20,20,0.65)', fontSize:'13px', lineHeight:1.5 }}>
-                  {recoveryInfo?.available ? 'Local testing only: codes are written to the private backend data/password-reset-outbox folder. No SMS is sent. Use synthetic accounts only.' : recoveryInfo ? 'Recovery delivery is not configured. Contact the operator; no SMS will be sent.' : 'Checking recovery availability…'}
+                  {recoveryInfo?.emailAvailable ? 'Use the email you already verified in Account settings. A one-use reset link expires after 15 minutes. Never share it.' : recoveryInfo?.available ? 'Local testing only: codes are written to the private backend data/password-reset-outbox folder. No SMS is sent. Use synthetic accounts only.' : recoveryInfo ? 'Email recovery is disabled and no recovery delivery is configured. Contact the operator. No email or SMS will be sent.' : 'Checking recovery availability…'}
                 </p>
               </div>
 
-              <InputField
+              {recoveryInfo?.emailAvailable ? <InputField label="Verified email address" icon="ti-mail" type="email" autoComplete="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} /> : <InputField
                 label="Mobile Number"
                 icon="ti-device-mobile"
                 type="text"
                 placeholder="09XX XXX XXXX"
                 value={mobile}
                 onChange={(e) => setMobile(e.target.value)}
-              />
+              />}
 
-              <Button type="submit" disabled={busy || !recoveryInfo?.available}>{busy ? 'Requesting code…' : 'Request Reset Code'}</Button>
-              <button type="button" disabled={busy} onClick={() => { setAuthMode('reset'); setMessage(''); }}>I already have a reset code</button>
+              <Button type="submit" disabled={busy || !recoveryInfo?.available}>{busy ? 'Requesting…' : recoveryInfo?.emailAvailable ? 'Email reset link' : 'Request Reset Code'}</Button>
+              {!recoveryInfo?.emailAvailable && <button type="button" disabled={busy} onClick={() => { setAuthMode('reset'); setMessage(''); }}>I already have a local reset code</button>}
 
               <p style={{ textAlign:'center', fontSize:'13px', color:'rgba(56,20,20,0.4)', marginTop:'20px' }}>
                 Remembered your password?{' '}

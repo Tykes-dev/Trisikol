@@ -1,6 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validPoint, namedPoint, catalogueLocations, quoteInput, bookingReady } from './bookingLocations.js';
+import { validPoint, namedPoint, catalogueLocations, quoteInput, bookingReady, passengerPickup } from './bookingLocations.js';
+
+test('initial passenger pickup follows saved terminal coordinates and later admin updates', () => {
+  const terminal = { name: 'Del Rosario TODA', latitude: 15.0744441, longitude: 120.6432939 };
+  assert.deepEqual(passengerPickup(terminal, null), { lat: 15.0744441, lng: 120.6432939, label: 'Del Rosario TODA — confirm pickup' });
+  assert.equal(passengerPickup({ ...terminal, latitude: 15.08 }, null).lat, 15.08);
+  assert.equal(passengerPickup(null, null), null);
+  assert.equal(passengerPickup({ ...terminal, latitude: '' }, null), null);
+});
+
+test('terminal changes never replace an explicitly chosen passenger pickup', () => {
+  const chosen = namedPoint({ lat: 15.1, lng: 120.6 }, 'My entrance');
+  assert.equal(passengerPickup({ name: 'Other TODA', latitude: 15.2, longitude: 120.5 }, chosen), chosen);
+  assert.equal(passengerPickup(null, chosen), chosen);
+});
 
 test('catalogue search filters only valid saved TODA locations without network geocoding', () => {
   const places = [{ name: 'Town TODA', latitude: '15.2', longitude: '120.5' },

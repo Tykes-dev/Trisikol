@@ -56,10 +56,16 @@ export function Category({ value, onChange, disabled }) {
 export function FareBreakdown({ fare }) {
   return <div className="fare-breakdown">
     {fare.terminalName && <div><span>TODA / terminal</span><strong>{fare.terminalName}</strong></div>}
-    <div><span>Road distance</span><strong>{Number(fare.distanceKm).toFixed(3)} km</strong></div>
+    <div><span>Pickup → destination road distance</span><strong>{Number(fare.distanceKm).toFixed(3)} km</strong></div>
     <div><span>Matrix fare</span><strong>{money(fare.rawFare)}</strong></div>
     {Number(fare.discountAmount) > 0 && <div><span>Demo discount</span><strong>−{money(fare.discountAmount)}</strong></div>}
     <div><span>{fare.source === 'WALK_IN' ? 'Walk-in app fee' : 'Passenger-paid app fee'}</span><strong>{money(fare.serviceFee)}</strong></div>
+    <div><span>Platform pickup fee</span><strong>{money(fare.pickupFee || 0)}</strong></div>
+    {fare.source !== 'WALK_IN' && Number(fare.pickupFeeRate) > 0 && <small>
+      Terminal → pickup: {fare.pickupDistanceKm == null ? 'not recorded' : `${Number(fare.pickupDistanceKm).toFixed(3)} km`}.
+      First {Number(fare.pickupFreeKm) * 1000} m free, then {money(fare.pickupFeeRate)} per started {Number(fare.pickupFeeStepKm) * 1000} m.
+      This fee is owed to the platform, not driver earnings.
+    </small>}
     <div className="fare-total"><span>Cash fare</span><strong>{money(fare.totalFare)}</strong></div>
     <small>Policy #{fare.policyId} · additional distance and app fees use started-km increments.</small>
   </div>;

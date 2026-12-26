@@ -18,6 +18,9 @@ public class FarePolicy {
     private BigDecimal extraFarePerKm;
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal appServiceFeePerKm;
+    @Column(nullable = false, precision = 10, scale = 2) private BigDecimal pickupFeeRate = BigDecimal.ZERO.setScale(2);
+    @Column(nullable = false, precision = 10, scale = 3) private BigDecimal pickupFeeStepKm = new BigDecimal("0.500");
+    @Column(nullable = false, precision = 10, scale = 3) private BigDecimal pickupFreeKm = new BigDecimal("0.100");
     @Column(nullable = false, length = 500)
     private String changeReason;
     @Column(nullable = false, length = 50)
@@ -44,6 +47,12 @@ public class FarePolicy {
     public BigDecimal getBaseDistanceKm() { return baseDistanceKm; }
     public BigDecimal getExtraFarePerKm() { return extraFarePerKm; }
     public BigDecimal getAppServiceFeePerKm() { return appServiceFeePerKm; }
+    public BigDecimal getPickupFeeRate() { return pickupFeeRate; }
+    public BigDecimal getPickupFeeStepKm() { return pickupFeeStepKm; }
+    public BigDecimal getPickupFreeKm() { return pickupFreeKm; }
+    public FarePolicy withPickupFee(BigDecimal rate, BigDecimal step, BigDecimal free) {
+        pickupFeeRate = rate; pickupFeeStepKm = step; pickupFreeKm = free; return this;
+    }
     public String getChangeReason() { return changeReason; }
     public String getCreatedBy() { return createdBy; }
     public Instant getCreatedAt() { return createdAt; }

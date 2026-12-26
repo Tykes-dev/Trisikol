@@ -32,13 +32,15 @@ export function csvDocument(rows) { return '\uFEFF' + rows.map((row) => row.map(
 const metrics = [
   ['completedTrips', 'Completed cash trips', 'trips', 0], ['cashCollected', 'Cash collected', 'PHP', 2],
   ['driverNet', 'Driver net', 'PHP', 2], ['platformFeesDue', 'Platform fees due', 'PHP', 2],
+  ['appServiceFees', 'App service fees due', 'PHP', 2], ['pickupFees', 'Platform pickup fees due', 'PHP', 2],
   ['discountAmount', 'Demo discounts', 'PHP', 2], ['distanceKm', 'Saved road distance', 'km', 3],
   ['averageCashFare', 'Average cash fare', 'PHP', 2],
 ];
 export function readReport(report, filters) {
   const validTotals = (totals) => totals && metrics.every(([key]) => typeof totals[key] === 'number' && Number.isFinite(totals[key]) && totals[key] >= 0)
     && Number.isSafeInteger(totals.completedTrips)
-    && Math.round(totals.cashCollected * 100) === Math.round(totals.driverNet * 100) + Math.round(totals.platformFeesDue * 100);
+    && Math.round(totals.cashCollected * 100) === Math.round(totals.driverNet * 100) + Math.round(totals.platformFeesDue * 100)
+    && Math.round(totals.platformFeesDue * 100) === Math.round(totals.appServiceFees * 100) + Math.round(totals.pickupFees * 100);
   if (!report || report.from !== filters.from || report.to !== filters.to
     || String(report.terminalId || '') !== String(filters.terminalId || '')
     || report.timezone !== 'Asia/Manila' || report.dateBasis !== 'CASH_RECORDED_AT'
@@ -66,11 +68,13 @@ export function analyticsCsv(report) {
 export function tripRowsCsv(report) {
   const rows = [['trip_id', 'toda_id', 'toda_name_current', 'driver_id', 'source', 'category', 'policy_id',
     'cash_recorded_at_utc', 'cash_recorded_date_manila', 'completed_at_utc', 'road_distance_km',
-    'matrix_fare_before_discount_php', 'demo_discount_php', 'cash_collected_php', 'driver_net_php', 'platform_fees_due_php', 'snapshot_generated_at_utc']];
+    'matrix_fare_before_discount_php', 'demo_discount_php', 'cash_collected_php', 'driver_net_php', 'platform_fees_due_php',
+    'app_service_fee_php', 'platform_pickup_fee_php', 'terminal_to_pickup_distance_km', 'snapshot_generated_at_utc']];
   for (const trip of report.trips) rows.push([trip.rideId, trip.terminalId, trip.terminalName, trip.driverId, trip.source, trip.category, trip.policyId,
     trip.cashRecordedAt, manilaDate(new Date(trip.cashRecordedAt)), trip.completedAt, Number(trip.distanceKm).toFixed(3),
     Number(trip.rawFare).toFixed(2), Number(trip.discountAmount).toFixed(2), Number(trip.cashCollected).toFixed(2),
-    Number(trip.driverNet).toFixed(2), Number(trip.platformFeesDue).toFixed(2), report.generatedAt]);
+    Number(trip.driverNet).toFixed(2), Number(trip.platformFeesDue).toFixed(2), Number(trip.appServiceFee ?? trip.platformFeesDue).toFixed(2),
+    Number(trip.pickupFee || 0).toFixed(2), trip.pickupDistanceKm == null ? '' : Number(trip.pickupDistanceKm).toFixed(3), report.generatedAt]);
   return csvDocument(rows);
 }
 export function reportFilename(report, kind) {

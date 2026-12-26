@@ -12,6 +12,10 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 
 @RestControllerAdvice
 public class ApiErrors {
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<?> oversizedPhoto() {
+        return ResponseEntity.status(413).body(Map.of("message", "Photo upload is too large. Choose a smaller JPEG or PNG."));
+    }
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<?> conflict(DataIntegrityViolationException error) {
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {

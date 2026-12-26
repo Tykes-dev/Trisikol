@@ -34,7 +34,7 @@ public final class OwnerAccountMaintenance {
         var source = new DriverManagerDataSource();
         source.setUrl(url); source.setConnectionProperties(properties);
         try {
-            if (!"list-admins".equals(action)) {
+            if (!Set.of("list-admins", "delete-unused-passenger").contains(action)) {
                 // Additive migrations only. Never clean, repair, baseline or start the web server.
                 Flyway.configure().dataSource(source).cleanDisabled(true).baselineOnMigrate(false).loggers("slf4j").load().migrate();
             }
@@ -53,13 +53,17 @@ public final class OwnerAccountMaintenance {
                 System.out.println("Old sessions and outstanding reset codes for the changed accounts are no longer valid. Sign in again.");
             }
             if (action.contains("test")) System.out.println("Test driver vehicle details are not fabricated. Register a demo vehicle/TODA in the admin UI before queueing.");
+            if ("delete-unused-passenger".equals(action)) System.out.println("Only the exact unused passenger and its private avatar/recovery tokens may have been removed. Deletion requires a backup to undo. No migrations ran.");
             System.out.println("Owner operation completed. No trip records, fares or unrelated passwords were changed.");
         } finally { source.setConnectionProperties(new Properties()); }
     }
 
     static void validateAction(String action, Map<String, String> inputs) {
-        if (!Set.of("list-admins", "reset-admin", "setup-test-users", "reset-test-passwords").contains(action)) {
+        if (!Set.of("list-admins", "reset-admin", "setup-test-users", "reset-test-passwords", "delete-unused-passenger").contains(action)) {
             throw new IllegalArgumentException("Unknown owner account operation.");
+        }
+        if ("delete-unused-passenger".equals(action) && (inputs.get("mobile") == null || !inputs.get("mobile").matches("09[0-9]{9}"))) {
+            throw new IllegalArgumentException("Use the exact passenger's 11-digit 09 mobile.");
         }
         if ("reset-admin".equals(action)) {
             String mobile = inputs.get("mobile"), password = inputs.get("password");
@@ -85,6 +89,7 @@ public final class OwnerAccountMaintenance {
         try {
             List<Outcome> result;
             if ("reset-admin".equals(action)) result = List.of(resetAdmin(connection, inputs.get("mobile"), inputs.get("password")));
+            else if ("delete-unused-passenger".equals(action)) result = List.of(deleteUnusedPassenger(connection, inputs.get("mobile")));
             else result = testUsers(connection, "reset-test-passwords".equals(action));
             connection.commit();
             return result;
@@ -100,6 +105,55 @@ public final class OwnerAccountMaintenance {
                 return rows.next() ? new Saved(rows.getLong(1), rows.getString(2), rows.getString(3)) : null;
             }
         }
+    }
+
+    private record Reference(String table, String column) {}
+    private static String identifier(String value, String quote) {
+        if (value == null || !value.matches("[A-Za-z_][A-Za-z0-9_]*")) throw new IllegalStateException("Unsupported reference identifier; deletion refused.");
+        return quote + value + quote;
+    }
+    private static Outcome deleteUnusedPassenger(Connection connection, String mobile) throws SQLException {
+        Saved account = find(connection, mobile); // Row lock also prevents concurrent FK inserts on MySQL.
+        if (account == null) return new Outcome(0, mobile, "PASSENGER", "NOT FOUND; nothing deleted", null);
+        if (!"PASSENGER".equals(account.role())) throw new IllegalArgumentException("Target is not a passenger; nothing deleted.");
+        var references = new LinkedHashSet<Reference>();
+        String catalog = connection.getCatalog(), schema = connection.getSchema();
+        try (var rows = connection.getMetaData().getExportedKeys(catalog, schema, "app_users")) {
+            while (rows.next()) {
+                if (!Objects.equals(catalog, rows.getString("FKTABLE_CAT")) || !Objects.equals(schema, rows.getString("FKTABLE_SCHEM")) ||
+                        !"id".equalsIgnoreCase(rows.getString("PKCOLUMN_NAME"))) {
+                    throw new IllegalStateException("Unexpected account reference; deletion refused.");
+                }
+                references.add(new Reference(rows.getString("FKTABLE_NAME"), rows.getString("FKCOLUMN_NAME")));
+            }
+        }
+        // Refuse incomplete metadata instead of assuming no dependent history exists.
+        if (!references.contains(new Reference("rides", "passenger_id")) || !references.contains(new Reference("fare_quotes", "owner_id"))) {
+            throw new IllegalStateException("Account-reference metadata is incomplete; nothing deleted.");
+        }
+        var privateData = Set.of(new Reference("password_resets", "account_id"), new Reference("account_email_tokens", "account_id"), new Reference("account_avatars", "account_id"));
+        String quote = connection.getMetaData().getIdentifierQuoteString().strip();
+        for (var reference : references) {
+            if (privateData.contains(reference)) continue;
+            String sql = "SELECT COUNT(*) FROM " + identifier(reference.table(), quote) + " WHERE " + identifier(reference.column(), quote) + " = ?";
+            try (var statement = connection.prepareStatement(sql)) {
+                statement.setLong(1, account.id());
+                try (var rows = statement.executeQuery()) {
+                    rows.next(); if (rows.getLong(1) != 0) throw new IllegalArgumentException("Account has protected references in " + reference.table() + "; nothing deleted. Recover its password instead.");
+                }
+            }
+        }
+        for (var reference : references) {
+            if (!privateData.contains(reference)) continue;
+            try (var statement = connection.prepareStatement("DELETE FROM " + identifier(reference.table(), quote) + " WHERE " + identifier(reference.column(), quote) + " = ?")) {
+                statement.setLong(1, account.id()); statement.executeUpdate();
+            }
+        }
+        try (var statement = connection.prepareStatement("DELETE FROM app_users WHERE id = ? AND mobile = ? AND role = 'PASSENGER'")) {
+            statement.setLong(1, account.id()); statement.setString(2, mobile);
+            if (statement.executeUpdate() != 1) throw new SQLException("Deletion did not affect exactly one passenger; transaction rolled back.");
+        }
+        return new Outcome(account.id(), mobile, "PASSENGER", "DELETED UNUSED ACCOUNT", null);
     }
 
     private static Outcome resetAdmin(Connection connection, String mobile, String password) throws SQLException {
@@ -161,7 +215,7 @@ public final class OwnerAccountMaintenance {
     }
 
     private static void changePassword(Connection connection, long id, String password) throws SQLException {
-        try (var statement = connection.prepareStatement("UPDATE app_users SET password_hash = ?, credential_version = credential_version + 1 WHERE id = ?")) {
+        try (var statement = connection.prepareStatement("UPDATE app_users SET password_hash = ?, credential_version = credential_version + 1, password_change_required = FALSE, temporary_password_expires_at = NULL WHERE id = ?")) {
             statement.setString(1, PASSWORDS.encode(password)); statement.setLong(2, id);
             if (statement.executeUpdate() != 1) throw new SQLException("Account update did not affect exactly one row");
         }

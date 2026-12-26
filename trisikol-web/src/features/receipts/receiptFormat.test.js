@@ -15,6 +15,15 @@ test('receipt rows distinguish collected cash, driver earnings and fees due', ()
 test('receipt dates use Manila time across a UTC date boundary', () => {
   assert.match(receiptDate(receipt.bookedAt), /Oct 15, 2026/);
 });
+
+test('pickup fee is separately shown as platform money, not driver earnings', () => {
+  const rows = Object.fromEntries(receiptRows({ ...receipt, appServiceFee: 2, pickupFee: 3, pickupDistanceKm: 1.101, platformFeesDue: 5, cashCollected: 60 }));
+  assert.equal(rows['Platform pickup fee'], 'PHP 3.00');
+  assert.equal(rows['Passenger-paid app fee'], 'PHP 2.00');
+  assert.equal(rows['Total platform fees due'], 'PHP 5.00');
+  assert.equal(rows['Driver net / discounted matrix fare'], 'PHP 55.00');
+  assert.equal(rows['Terminal → pickup road distance'], '1.101 km');
+});
 test('downloaded HTML escapes every untrusted text value and has no script or remote resources', () => {
   const html = receiptHtml({ ...receipt, passengerName: '<script>alert("x")</script>', pickupLabel: '<img src=x onerror=alert(1)>', terminalName: 'A & B' });
   assert.ok(html.includes('&lt;script&gt;')); assert.ok(html.includes('&lt;img'));

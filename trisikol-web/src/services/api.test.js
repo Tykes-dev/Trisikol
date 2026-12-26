@@ -13,6 +13,49 @@ afterEach(() => {
 });
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 
+test('a manual recovery retry keeps its request key, CSRF and credentials without automatic replay', async () => {
+  const calls=[]; const key='550e8400-e29b-41d4-a716-446655440000';
+  globalThis.fetch=async (url,options) => {
+    calls.push({url,options});
+    if (url.endsWith('/csrf')) return json({headerName:'X-CSRF-TOKEN',token:'synthetic'});
+    return json({message:'This recovery request was already processed.'},409);
+  };
+  for (let attempt=0;attempt<2;attempt++) await assert.rejects(api('/admin/accounts/1/reset-password',{
+    method:'POST',body:{currentPassword:'synthetic-only',reason:'Synthetic recovery reason'},idempotencyKey:key,
+  }), error => error.status===409);
+  const writes=calls.filter(call=>call.options.method==='POST');
+  assert.equal(writes.length,2);
+  assert.equal(calls.length,4);
+  for (const call of writes) {
+    assert.equal(call.options.headers['Idempotency-Key'],key);
+    assert.equal(call.options.headers['X-CSRF-TOKEN'],'synthetic');
+    assert.equal(call.options.credentials,'include');
+  }
+});
+
+test('invalid recovery keys fail before CSRF or network requests', async () => {
+  globalThis.fetch=async()=>{throw new Error('Unexpected network request');};
+  await assert.rejects(api('/admin/accounts/1/reset-password',{method:'POST',idempotencyKey:'bad-key'}),/Invalid recovery request key/);
+});
+
+test('forced-password-change response refreshes account state without retrying the request', async () => {
+  const events = []; let calls = 0;
+  globalThis.window = { dispatchEvent: event => events.push(event.type) };
+  globalThis.fetch = async () => { calls++; return json({ code: 'PASSWORD_CHANGE_REQUIRED', message: 'Change temporary password.' }, 403); };
+  await assert.rejects(api('/passenger/rides'), error => error.status === 403 && error.message === 'Change temporary password.');
+  assert.equal(calls, 1);
+  assert.deepEqual(events, ['password-change-required']);
+});
+
+test('photo FormData preserves browser multipart boundaries and includes CSRF', async () => {
+  const calls = []; const body = new FormData(); body.append('image', new Blob(['synthetic'], { type: 'image/jpeg' }), 'profile.jpg');
+  globalThis.fetch = async (url, options) => { calls.push({ url, options }); return calls.length === 1 ? json({ headerName: 'X-CSRF-TOKEN', token: 'test' }) : json({}); };
+  await api('/auth/avatar', { method: 'PUT', body });
+  assert.equal(calls[1].options.body, body);
+  assert.equal(calls[1].options.headers['Content-Type'], undefined);
+  assert.equal(calls[1].options.headers['X-CSRF-TOKEN'], 'test');
+});
+
 test('mutations include CSRF and credentials; form login is encoded, never retried automatically', async () => {
   const calls = [];
   globalThis.fetch = async (url, options) => {

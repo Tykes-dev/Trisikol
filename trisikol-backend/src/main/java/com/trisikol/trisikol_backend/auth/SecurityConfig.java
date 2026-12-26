@@ -22,12 +22,14 @@ public class SecurityConfig {
     @Bean SecurityFilterChain security(HttpSecurity http, AccountRepository accounts) throws Exception {
         // Default session CSRF protection remains enabled, including login and logout.
         http.authorizeHttpRequests(auth -> auth
-            .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/auth/recovery-info").permitAll()
+            .requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/csrf", "/api/auth/recovery-info", "/api/auth/email-info").permitAll()
+            .requestMatchers(HttpMethod.POST, "/api/auth/email/verify", "/api/auth/email/forgot-password", "/api/auth/email/reset-password").permitAll()
+            .requestMatchers("/api/auth/email", "/api/auth/email/resend").authenticated()
             .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
             .requestMatchers("/api/admin/**").hasRole("ADMIN")
             .requestMatchers("/api/driver/**").hasRole("DRIVER")
             .requestMatchers("/api/passenger/**").hasRole("PASSENGER")
-            .requestMatchers("/api/auth/me", "/api/auth/logout", "/api/auth/profile", "/api/auth/runtime").authenticated()
+            .requestMatchers("/api/auth/me", "/api/auth/logout", "/api/auth/profile", "/api/auth/runtime", "/api/auth/avatar", "/api/auth/password").authenticated()
             .requestMatchers("/api/notifications", "/api/notifications/**").authenticated()
             .requestMatchers(HttpMethod.GET, "/api/fares/current").authenticated()
             .requestMatchers(HttpMethod.GET, "/api/terminals/current", "/api/terminals").authenticated()
@@ -52,6 +54,7 @@ public class SecurityConfig {
                 }))
             .addFilterBefore(new AuthRateLimitFilter(), UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(new CredentialVersionFilter(accounts), AuthorizationFilter.class)
+            .addFilterAfter(new ProfileRateLimitFilter(), AuthorizationFilter.class)
             .addFilterAfter(new QuoteRateLimitFilter(), AuthorizationFilter.class);
         return http.build();
     }

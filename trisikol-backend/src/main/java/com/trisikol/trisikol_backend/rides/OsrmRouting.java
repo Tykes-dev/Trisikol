@@ -20,6 +20,12 @@ public class OsrmRouting implements RoadRouting {
         this.baseUrl = baseUrl.replaceAll("/+$", "");
     }
     public Route route(Point pickup, Point dropoff) {
+        return calculate(pickup, dropoff, false);
+    }
+    @Override public Route approach(Point terminal, Point pickup) {
+        return calculate(terminal, pickup, true);
+    }
+    private Route calculate(Point pickup, Point dropoff, boolean allowZero) {
         String coordinates = pickup.lng() + "," + pickup.lat() + ";" + dropoff.lng() + "," + dropoff.lat();
         var request = HttpRequest.newBuilder(URI.create(baseUrl + "/route/v1/driving/" + coordinates
                 + "?overview=full&geometries=geojson&alternatives=false&steps=false&radiuses=100;100"))
@@ -35,7 +41,7 @@ public class OsrmRouting implements RoadRouting {
             if (response.statusCode() != 200 || !code.equals("Ok")) throw unavailable();
             var route = data.path("routes").path(0);
             double meters = route.path("distance").asDouble();
-            if (!Double.isFinite(meters) || meters <= 0 || meters > 100000) {
+            if (!Double.isFinite(meters) || meters < 0 || (!allowZero && meters == 0) || meters > 100000) {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                         "Choose a road trip shorter than 100 km for this demo.");
             }

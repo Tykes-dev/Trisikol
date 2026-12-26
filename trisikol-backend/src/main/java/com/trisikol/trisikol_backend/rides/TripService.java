@@ -76,7 +76,8 @@ public class TripService {
         terminal.name = input.name().strip(); terminal.latitude = input.latitude(); terminal.longitude = input.longitude();
         terminals.saveAndFlush(terminal);
         policies.saveAndFlush(new FarePolicy(template.getBaseFare(), template.getBaseDistanceKm(), template.getExtraFarePerKm(),
-                template.getAppServiceFeePerKm(), "Initial placeholder copied from terminal 1; operator must review before real use.", actor).forTerminal(terminal.id));
+                template.getAppServiceFeePerKm(), "Initial placeholder copied from terminal 1; operator must review before real use.", actor).forTerminal(terminal.id)
+                .withPickupFee(template.getPickupFeeRate(), template.getPickupFeeStepKm(), template.getPickupFreeKm()));
         return terminal(terminal.id);
     }
     public TerminalView updateTerminal(TerminalInput input) {
@@ -139,6 +140,7 @@ public class TripService {
     }
     public DriverState join(Account driver, Position position) {
         terminals.lockDispatch(); settle();
+        requireCurrentCredentials(driver);
         var terminal = terminals.findById(profile(driver.getId()).terminalId).orElseThrow();
         eligible(driver.getId());
         if (active().stream().anyMatch(r -> driver.getId().equals(r.driverId))) throw conflict("You already have an active trip.");
@@ -148,11 +150,13 @@ public class TripService {
     }
     public DriverState leave(Account driver) {
         terminals.lockDispatch(); settle();
+        requireCurrentCredentials(driver);
         if (active().stream().anyMatch(r -> driver.getId().equals(r.driverId))) throw conflict("Handle your active trip before leaving.");
         queue.findByDriverId(driver.getId()).ifPresent(queue::delete); queue.flush(); return driverState(driver);
     }
     public View book(Account owner, String quoteId, boolean walkIn) {
         terminals.lockDispatch(); settle();
+        requireCurrentCredentials(owner);
         var quote = prices.owned(quoteId, owner, walkIn ? "WALK_IN" : "APP");
         var previous = rides.findByQuoteId(quote.id);
         if (previous.isPresent()) return view(previous.get()); // Same quote is the idempotency key.
@@ -191,6 +195,7 @@ public class TripService {
     }
     public View transition(Account actor, Long id, String action) {
         terminals.lockDispatch(); settle();
+        requireCurrentCredentials(actor);
         var ride = rides.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ride not found."));
         boolean driver = actor.getRole() == Account.Role.DRIVER && actor.getId().equals(ride.driverId);
         boolean passenger = actor.getRole() == Account.Role.PASSENGER && actor.getId().equals(ride.passengerId);
@@ -330,5 +335,11 @@ public class TripService {
                 .reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
     }
     private static ResponseStatusException bad(String message) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, message); }
+    // Recheck after the dispatch mutex: an in-flight request may have passed its HTTP
+    // session filter just before an administrator rotated the account credentials.
+    private void requireCurrentCredentials(Account actor) {
+        if (accounts.operationalCredentialMatches(actor.getId(), actor.getCredentialVersion()) != 1)
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your credentials changed. Sign in again and choose a private password before continuing.");
+    }
     private static ResponseStatusException conflict(String message) { return new ResponseStatusException(HttpStatus.CONFLICT, message); }
 }

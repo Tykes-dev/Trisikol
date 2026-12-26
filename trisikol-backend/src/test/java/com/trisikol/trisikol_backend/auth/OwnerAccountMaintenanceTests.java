@@ -160,4 +160,76 @@ class OwnerAccountMaintenanceTests {
         assertNull(result.get(0).newPassword()); assertFalse(result.toString().contains(OLD));
         assertEquals(0, scalar("SELECT COUNT(*) FROM owner_account_events"));
     }
+
+    private List<OwnerAccountMaintenance.Outcome> delete(String mobile) throws Exception {
+        return OwnerAccountMaintenance.execute(connection, "delete-unused-passenger", Map.of("mobile", mobile));
+    }
+
+    @Test void deletionRemovesOnlyExactUnusedPassengerAndPrivateData() throws Exception {
+        long target = create("09179999801", "PASSENGER");
+        long other = create("09179999802", "PASSENGER");
+        String unchanged = hash("09179999802");
+        try (var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO password_resets (token_hash, account_id, expires_at) VALUES ('" + "a".repeat(64) + "', " + target + ", CURRENT_TIMESTAMP)");
+            statement.executeUpdate("INSERT INTO password_resets (token_hash, account_id, expires_at) VALUES ('" + "b".repeat(64) + "', " + other + ", CURRENT_TIMESTAMP)");
+            statement.executeUpdate("INSERT INTO account_avatars (account_id,image_data) VALUES (" + target + ", X'01')");
+            statement.executeUpdate("INSERT INTO account_email_tokens (token_hash,account_id,purpose,email_address,credential_version,created_at,expires_at) VALUES ('" + "c".repeat(64) + "', " + target + ", 'VERIFY', 'fixture@example.test', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
+        }
+        var result = delete("09179999801");
+        assertEquals("DELETED UNUSED ACCOUNT", result.get(0).status());
+        assertEquals(0, scalar("SELECT COUNT(*) FROM app_users WHERE id=" + target));
+        assertEquals(0, scalar("SELECT COUNT(*) FROM account_avatars WHERE account_id=" + target));
+        assertEquals(0, scalar("SELECT COUNT(*) FROM account_email_tokens WHERE account_id=" + target));
+        assertEquals(1, scalar("SELECT COUNT(*) FROM password_resets WHERE account_id=" + other));
+        assertEquals(unchanged, hash("09179999802"));
+        assertTrue(connection.getAutoCommit());
+        assertTrue(delete("09179999801").get(0).status().contains("NOT FOUND"));
+    }
+
+    @Test void deletionRefusesNonPassengerMissingOrMalformedTarget() throws Exception {
+        create("09179999801", "ADMIN"); create("09179999802", "DRIVER");
+        for (String mobile : List.of("09179999801", "09179999802", "09179999801' OR 1=1", "", "0917")) {
+            assertThrows(IllegalArgumentException.class, () -> delete(mobile));
+        }
+        assertThrows(IllegalArgumentException.class, () -> OwnerAccountMaintenance.execute(connection, "delete-unused-passenger", Map.of()));
+        assertEquals(2, scalar("SELECT COUNT(*) FROM app_users"));
+        assertEquals(0, scalar("SELECT COUNT(*) FROM rides"));
+    }
+
+    @Test void deletionPreservesAuditManagedAndUnknownReferencesIncludingCascadeOnes() throws Exception {
+        long target = create("09179999801", "PASSENGER");
+        try (var statement = connection.createStatement()) {
+            statement.executeUpdate("CREATE TABLE future_sensitive_data (account_id BIGINT REFERENCES app_users(id) ON DELETE CASCADE)");
+            statement.executeUpdate("INSERT INTO future_sensitive_data VALUES (" + target + ")");
+        }
+        assertThrows(IllegalArgumentException.class, () -> delete("09179999801"));
+        assertEquals(1, scalar("SELECT COUNT(*) FROM future_sensitive_data"));
+        try (var statement = connection.createStatement()) {
+            statement.executeUpdate("DELETE FROM future_sensitive_data");
+            statement.executeUpdate("INSERT INTO owner_account_events (account_id,event_type,actor) VALUES (" + target + ", 'FIXTURE', 'FIXTURE')");
+        }
+        assertThrows(IllegalArgumentException.class, () -> delete("09179999801"));
+        assertEquals(1, scalar("SELECT COUNT(*) FROM owner_account_events"));
+        try (var statement = connection.createStatement()) {
+            statement.executeUpdate("DELETE FROM owner_account_events");
+            statement.executeUpdate("INSERT INTO portfolio_test_accounts (seed_key,account_id) VALUES ('FIXTURE', " + target + ")");
+        }
+        assertThrows(IllegalArgumentException.class, () -> delete("09179999801"));
+        assertEquals(1, scalar("SELECT COUNT(*) FROM app_users WHERE id=" + target));
+        assertEquals(1, scalar("SELECT COUNT(*) FROM portfolio_test_accounts"));
+    }
+
+    @Test void deletionRefusesQuoteAndTripHistoryWithoutRemovingTokens() throws Exception {
+        long target = create("09179999801", "PASSENGER");
+        try (var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO fare_quotes (id,owner_id,source,category,policy_id,pickup_lat,pickup_lng,dropoff_lat,dropoff_lng,pickup_label,dropoff_label,distance_km,raw_fare,discount_amount,matrix_fare,service_fee,total_fare,route_json,created_at,expires_at) SELECT 'fixture-quote', " + target + ", 'APP', 'REGULAR', id, 15,120,15.01,120.01,'Fixture pickup','Fixture dropoff',1,40,0,40,1,41,'[]',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP FROM fare_policies ORDER BY id LIMIT 1");
+            statement.executeUpdate("INSERT INTO rides (quote_id,passenger_id,status,created_at,updated_at) VALUES ('fixture-quote'," + target + ",'CANCELLED',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)");
+            statement.executeUpdate("INSERT INTO password_resets (token_hash,account_id,expires_at) VALUES ('" + "d".repeat(64) + "', " + target + ", CURRENT_TIMESTAMP)");
+        }
+        assertThrows(IllegalArgumentException.class, () -> delete("09179999801"));
+        assertEquals(1, scalar("SELECT COUNT(*) FROM app_users WHERE id=" + target));
+        assertEquals(1, scalar("SELECT COUNT(*) FROM fare_quotes"));
+        assertEquals(1, scalar("SELECT COUNT(*) FROM rides"));
+        assertEquals(1, scalar("SELECT COUNT(*) FROM password_resets WHERE account_id=" + target));
+    }
 }

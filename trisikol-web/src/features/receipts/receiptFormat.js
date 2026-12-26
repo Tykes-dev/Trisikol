@@ -8,7 +8,10 @@ export function receiptRows(receipt) {
     ['Pickup', receipt.pickupLabel], ['Drop-off', receipt.dropoffLabel], ['Road distance', `${Number(receipt.distanceKm).toFixed(3)} km`],
     ['Matrix fare before discount', receiptMoney(receipt.rawFare)], ['Demo discount', receiptMoney(receipt.discountAmount)],
     ['Driver net / discounted matrix fare', receiptMoney(receipt.driverNet)],
-    ['Passenger-paid app fee', receiptMoney(receipt.platformFeesDue)], ['Cash collected', receiptMoney(receipt.cashCollected)],
+    ['Passenger-paid app fee', receiptMoney(receipt.appServiceFee ?? (Number(receipt.platformFeesDue) - Number(receipt.pickupFee || 0)))],
+    ['Platform pickup fee', receiptMoney(receipt.pickupFee || 0)],
+    ['Terminal → pickup road distance', receipt.pickupDistanceKm == null ? 'Not charged / not recorded' : `${Number(receipt.pickupDistanceKm).toFixed(3)} km`],
+    ['Total platform fees due', receiptMoney(receipt.platformFeesDue)], ['Cash collected', receiptMoney(receipt.cashCollected)],
     ['Fare policy', `#${receipt.policyId}`], ['Booked · Manila time', receiptDate(receipt.bookedAt)],
     ['Completed · Manila time', receiptDate(receipt.completedAt)], ['Cash recorded · Manila time', receiptDate(receipt.cashRecordedAt)],
   ];

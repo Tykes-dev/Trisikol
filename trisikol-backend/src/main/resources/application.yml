@@ -1,6 +1,10 @@
 spring:
   application:
     name: trisikol-backend
+  servlet:
+    multipart:
+      max-file-size: 512KB
+      max-request-size: 600KB
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/trisikol}
     username: ${DB_USERNAME:trisikol}
@@ -19,6 +23,10 @@ server:
         same-site: lax
         secure: ${SESSION_COOKIE_SECURE:true}
 trisikol:
+  email:
+    enabled: ${TRISIKOL_EMAIL_ENABLED:false}
+    from: ${TRISIKOL_EMAIL_FROM:}
+    public-base-url: ${TRISIKOL_PUBLIC_BASE_URL:http://127.0.0.1:5176}
   routing:
     base-url: ${ROUTING_BASE_URL:https://router.project-osrm.org}
   dispatch:

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyticsCsv, csvCell, csvDocument, defaultReportFilters, manilaDate, reportFilename, reportFilterKey, reportPath, reportView, readReport, tripRowsCsv } from './reportExport.js';
-const totals = { completedTrips: 1, cashCollected: 57, driverNet: 55, platformFeesDue: 2, discountAmount: 0, distanceKm: 1.956, averageCashFare: 57 };
+const totals = { completedTrips: 1, cashCollected: 57, driverNet: 55, platformFeesDue: 2, discountAmount: 0, distanceKm: 1.956, averageCashFare: 57, appServiceFees: 2, pickupFees: 0 };
 const report = { from: '2026-10-15', to: '2026-10-15', terminalId: null, terminalName: 'All TODAs', timezone: 'Asia/Manila', dateBasis: 'CASH_RECORDED_AT', generatedAt: '2026-10-15T10:00:00Z',
   totals, daily: [{ date: '2026-10-15', totals }], byTerminal: [{ terminalId: 1, terminalName: 'Test TODA', totals }], bySource: [{ source: 'APP', totals }],
   trips: [{ rideId: 97, terminalId: 1, terminalName: 'Test TODA', driverId: 3, source: 'APP', category: 'REGULAR', policyId: 1, cashRecordedAt: '2026-10-14T16:35:00Z', completedAt: '2026-10-14T16:35:00Z', distanceKm: 1.956, rawFare: 55, discountAmount: 0, cashCollected: 57, driverNet: 55, platformFeesDue: 2 }] };
@@ -28,8 +28,9 @@ test('analytics export includes total, daily, TODA and source metrics from one s
   assert.ok(csv.includes('"Cash collected","57.00","PHP"'));
   assert.ok(csv.includes('"Driver net","55.00","PHP"'));
   assert.ok(csv.includes('"Platform fees due","2.00","PHP"'));
+  assert.ok(csv.includes('"Platform pickup fees due","0.00","PHP"'));
   assert.ok(csv.includes('"Asia/Manila","CASH_RECORDED_AT"'));
-  assert.equal(csv.split('\r\n').filter(Boolean).length, 29); // header + 4 groups × 7 metrics
+  assert.equal(csv.split('\r\n').filter(Boolean).length, 37); // header + 4 groups × 9 metrics
 });
 test('trip export uses Manila recorded dates, all returned rows and no phone or precise-location fields', () => {
   const csv = tripRowsCsv({ ...report, trips: Array.from({ length: 101 }, (_, i) => ({ ...report.trips[0], rideId: i + 1 })) });
@@ -53,5 +54,5 @@ test('invalid or partial report responses cannot be shown as legitimate zero tot
   assert.equal(readReport(report, filters), report);
   for (const invalid of [null, { ...report, from: '2026-10-14' }, { ...report, timezone: 'UTC' },
     { ...report, trips: [] }, { ...report, bySource: [] }, { ...report, totals: { ...totals, cashCollected: NaN } },
-    { ...report, totals: { ...totals, driverNet: 0 } }]) assert.throws(() => readReport(invalid, filters), /could not be verified/);
+    { ...report, totals: { ...totals, driverNet: 0 } }, { ...report, totals: { ...totals, pickupFees: 99 } }]) assert.throws(() => readReport(invalid, filters), /could not be verified/);
 });

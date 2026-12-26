@@ -8,7 +8,9 @@ import org.springframework.security.core.userdetails.User;
 public final class AccountPrincipal extends User {
     private final long credentialVersion;
     public AccountPrincipal(Account account) {
-        super(account.getMobile(), account.getPasswordHash(), List.of(new SimpleGrantedAuthority("ROLE_" + account.getRole().name())));
+        super(account.getMobile(), account.getPasswordHash(), true, true,
+            !account.isPasswordChangeRequired() || (account.getTemporaryPasswordExpiresAt() != null && account.getTemporaryPasswordExpiresAt().isAfter(java.time.Instant.now())),
+            true, List.of(new SimpleGrantedAuthority("ROLE_" + account.getRole().name())));
         credentialVersion = account.getCredentialVersion();
     }
     public long getCredentialVersion() { return credentialVersion; }

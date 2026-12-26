@@ -24,14 +24,16 @@ public class AdminReportService {
         this.cash = cash; this.rides = rides; this.quotes = quotes; this.terminals = terminals;
     }
     public record Totals(long completedTrips, BigDecimal cashCollected, BigDecimal driverNet,
-                         BigDecimal platformFeesDue, BigDecimal discountAmount, BigDecimal distanceKm, BigDecimal averageCashFare) {}
+                         BigDecimal platformFeesDue, BigDecimal discountAmount, BigDecimal distanceKm, BigDecimal averageCashFare,
+                         BigDecimal appServiceFees, BigDecimal pickupFees) {}
     public record Daily(LocalDate date, Totals totals) {}
     public record ByTerminal(Long terminalId, String terminalName, Totals totals) {}
     public record BySource(String source, Totals totals) {}
     public record TripRow(Long rideId, Long terminalId, String terminalName, Long driverId,
                           String source, String category, Long policyId, Instant cashRecordedAt, Instant completedAt,
                           BigDecimal distanceKm, BigDecimal rawFare, BigDecimal discountAmount,
-                          BigDecimal cashCollected, BigDecimal driverNet, BigDecimal platformFeesDue) {}
+                          BigDecimal cashCollected, BigDecimal driverNet, BigDecimal platformFeesDue,
+                          BigDecimal appServiceFee, BigDecimal pickupFee, BigDecimal pickupDistanceKm) {}
     public record Report(LocalDate from, LocalDate to, Long terminalId, String terminalName,
                          String timezone, String dateBasis, Instant generatedAt, Totals totals,
                          List<Daily> daily, List<ByTerminal> byTerminal, List<BySource> bySource, List<TripRow> trips) {}
@@ -66,7 +68,7 @@ public class AdminReportService {
             if (terminal == null) throw inconsistent();
             var row = new TripRow(ride.id, ride.terminalId, terminal.name, entry.driverId, quote.source, quote.category,
                     quote.policyId, entry.recordedAt, ride.completedAt, quote.distanceKm, quote.rawFare, quote.discountAmount,
-                    entry.cashCollected, entry.driverNet, entry.platformDue);
+                    entry.cashCollected, entry.driverNet, entry.platformDue, quote.serviceFee, quote.pickupFee, quote.pickupDistanceKm);
             rows.add(row); total.add(row);
             daily.get(entry.recordedAt.atZone(ZONE).toLocalDate()).add(row);
             byTerminal.computeIfAbsent(ride.terminalId, ignored -> new Accumulator()).add(row);
@@ -90,18 +92,20 @@ public class AdminReportService {
                 || quote.discountAmount.signum() < 0 || quote.distanceKm.signum() <= 0
                 || entry.cashCollected.compareTo(entry.driverNet.add(entry.platformDue)) != 0
                 || entry.cashCollected.compareTo(quote.totalFare) != 0 || entry.driverNet.compareTo(quote.matrixFare) != 0
-                || entry.platformDue.compareTo(quote.serviceFee) != 0
+                || quote.pickupFee.signum() < 0 || entry.platformDue.compareTo(quote.serviceFee.add(quote.pickupFee)) != 0
                 || quote.rawFare.subtract(quote.discountAmount).compareTo(entry.driverNet) != 0
                 || ("WALK_IN".equals(quote.source) && entry.platformDue.signum() != 0)) throw inconsistent();
     }
     private static final class Accumulator {
         long count;
         BigDecimal cash = new BigDecimal("0.00"), net = new BigDecimal("0.00"), due = new BigDecimal("0.00"),
-                discount = new BigDecimal("0.00"), distance = new BigDecimal("0.000");
+                discount = new BigDecimal("0.00"), distance = new BigDecimal("0.000"),
+                appFees = new BigDecimal("0.00"), pickupFees = new BigDecimal("0.00");
         void add(TripRow row) { count++; cash = cash.add(row.cashCollected); net = net.add(row.driverNet);
-            due = due.add(row.platformFeesDue); discount = discount.add(row.discountAmount); distance = distance.add(row.distanceKm); }
+            due = due.add(row.platformFeesDue); discount = discount.add(row.discountAmount); distance = distance.add(row.distanceKm);
+            appFees = appFees.add(row.appServiceFee); pickupFees = pickupFees.add(row.pickupFee); }
         Totals view() { return new Totals(count, cash, net, due, discount, distance,
-                count == 0 ? new BigDecimal("0.00") : cash.divide(BigDecimal.valueOf(count), 2, RoundingMode.HALF_UP)); }
+                count == 0 ? new BigDecimal("0.00") : cash.divide(BigDecimal.valueOf(count), 2, RoundingMode.HALF_UP), appFees, pickupFees); }
     }
     private static ResponseStatusException bad(String message) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, message); }
     private static ResponseStatusException inconsistent() { return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,

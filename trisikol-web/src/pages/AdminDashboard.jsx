@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../features/auth/AuthContext';
 import useLogout from '../features/auth/useLogout';
 import CreateDriverAccount from '../features/admin/CreateDriverAccount';
+import AdminAccounts from '../features/admin/AdminAccounts';
 import { FareEditor, TerminalEditor, VehicleEditor } from '../features/admin/AdminForms';
 import { AdminButton, AdminDialog, AdminEmpty, AdminIcon, AdminMetric } from '../features/admin/AdminUi';
 import { filterDrivers, filterRides, terminalName } from '../features/admin/adminView';
@@ -10,6 +11,7 @@ import { api } from '../services/api';
 import { RideCard } from '../features/rides/TripUi';
 import { money, statusText } from '../features/rides/format';
 import ProfileEditor from '../features/auth/ProfileEditor';
+import Avatar from '../features/auth/Avatar';
 import useNotifications from '../features/notifications/useNotifications';
 import NotificationInbox from '../features/notifications/NotificationInbox';
 import AdminReports from '../features/reports/AdminReports';
@@ -22,6 +24,7 @@ const pages = [
   { id: 'Queue', label: 'Live queue', short: 'Queue', icon: 'queue', description: 'See the waiting order at the selected TODA.' },
   { id: 'Trips', label: 'Ride logs', short: 'Logs', icon: 'trips', description: 'Review the latest 100 trips across all TODAs.' },
   { id: 'Settings', label: 'TODA settings', short: 'Settings', icon: 'settings', description: 'Manage terminal details and traceable fare revisions.' },
+  { id: 'Accounts', label: 'User accounts', icon: 'profile', description: 'Recover passenger and driver accounts with reauthentication and an audit trail.' },
   { id: 'Overview', label: 'Overview', icon: 'overview', description: 'Saved operational totals across all TODAs.' },
   { id: 'Reports', label: 'Analytics & reports', icon: 'overview', description: 'Date-filtered cash-trip analytics and exportable reports.' },
   { id: 'Notifications', label: 'Notifications', icon: 'bell', description: 'Your saved in-app updates and alerts.' },
@@ -98,7 +101,7 @@ export default function AdminDashboard() {
       <nav aria-label="Administrator navigation" className="admin-side-nav">{pages.map((item) => navItem(item))}</nav>
       <div className="admin-sidebar-footer"><div className="admin-account"><span className="admin-avatar">{initials(user.name)}</span><div><strong>{user.name}</strong><small>Administrator</small></div></div><button type="button" disabled={mutationBusy} onClick={logout}><AdminIcon name="logout" />Log out</button></div>
     </aside>
-    <header className="admin-mobile-header"><div><img src={logo} alt="" /><strong>TrisiKol <span>Admin</span></strong></div><div><button className="admin-icon-button" aria-label={`Notifications, ${unread} unread`} onClick={() => navigate('Notifications')} disabled={mutationBusy}><AdminIcon name="bell" />{unread > 0 && <span className="admin-dot" />}</button><button className="admin-icon-button" aria-label="My profile" onClick={() => navigate('Profile')} disabled={mutationBusy}><AdminIcon name="profile" /></button></div></header>
+    <header className="admin-mobile-header"><div><img src={logo} alt="" /><strong>TrisiKol <span>Admin</span></strong></div><div><button className="admin-icon-button" aria-label={`Notifications, ${unread} unread`} onClick={() => navigate('Notifications')} disabled={mutationBusy}><AdminIcon name="bell" />{unread > 0 && <span className="admin-dot" />}</button><button className="admin-icon-button" aria-label="My profile" onClick={() => navigate('Profile')} disabled={mutationBusy}><Avatar user={user} /></button></div></header>
     <main id="admin-main" className="admin-main" tabIndex={-1}>
       <header className="admin-page-heading"><div><p className="admin-eyebrow">TODA MANAGEMENT</p><h1>{page.label}</h1><p>{page.description}</p></div><span className="admin-live-label">{tab === 'Reports' ? 'Saved report snapshot' : <><span />Updates every 6s</>}</span></header>
       {['Queue', 'Settings'].includes(tab) && <section className="admin-scope" aria-label="TODA selection"><label htmlFor="admin-terminal"><AdminIcon name="location" /><span>Selected TODA</span></label><select id="admin-terminal" value={terminalId} disabled={mutationBusy || !terminals.length} onChange={(event) => { setTerminalId(Number(event.target.value)); setNotice(''); }}>
@@ -145,13 +148,14 @@ export default function AdminDashboard() {
           {settingsTab === 'Fare matrix' && <FareEditor key={result.data[farePath].policyId} current={result.data[farePath]} onBusyChange={setMutationBusy} onSaved={() => saved('Fare revision saved. Previous revisions and existing trip prices are retained.')} />}
           {settingsTab === 'Terminals' && <section className="admin-panel"><div className="admin-panel-heading"><div><h2>Terminal details</h2><p>{terminal.name}</p></div><AdminButton variant="secondary" icon="plus" disabled={!canWrite} onClick={() => setDialog({ type: 'terminal' })}>Add TODA</AdminButton></div><TerminalEditor key={JSON.stringify(terminal)} current={terminal} onBusyChange={setMutationBusy} onSaved={() => saved('Terminal details saved.')} /></section>}
         </fieldset>
-        {settingsTab === 'Revisions' && <section className="admin-panel"><div className="admin-panel-heading"><div><h2>Fare revision history</h2><p>{terminal.name} · Latest 50 revisions</p></div></div>{result.data[historyPath]?.map((policy) => <article className="admin-revision" key={policy.id}><div className="admin-panel-heading"><h3>Revision #{policy.id}</h3><span className="admin-badge">{policy.id === result.data[farePath].policyId ? 'Current' : 'Previous'}</span></div><p className="admin-muted">{date(policy.createdAt)} · {policy.createdBy}</p><dl className="admin-revision-values"><div><dt>Base fare</dt><dd>{money(policy.baseFare)} / {policy.baseDistanceKm} km</dd></div><div><dt>Additional / started km</dt><dd>{money(policy.extraFarePerKm)}</dd></div><div><dt>App fee / started km</dt><dd>{money(policy.appServiceFeePerKm)}</dd></div></dl><p>{policy.changeReason}</p></article>)}</section>}
+        {settingsTab === 'Revisions' && <section className="admin-panel"><div className="admin-panel-heading"><div><h2>Fare revision history</h2><p>{terminal.name} · Latest 50 revisions</p></div></div>{result.data[historyPath]?.map((policy) => <article className="admin-revision" key={policy.id}><div className="admin-panel-heading"><h3>Revision #{policy.id}</h3><span className="admin-badge">{policy.id === result.data[farePath].policyId ? 'Current' : 'Previous'}</span></div><p className="admin-muted">{date(policy.createdAt)} · {policy.createdBy}</p><dl className="admin-revision-values"><div><dt>Base fare</dt><dd>{money(policy.baseFare)} / {policy.baseDistanceKm} km</dd></div><div><dt>Additional / started km</dt><dd>{money(policy.extraFarePerKm)}</dd></div><div><dt>App fee / started km</dt><dd>{money(policy.appServiceFeePerKm)}</dd></div><div><dt>Platform pickup fee</dt><dd>{money(policy.pickupFeeRate || 0)} / started {Number(policy.pickupFeeStepKm || 0.5) * 1000} m, after {Number(policy.pickupFreeKm || 0) * 1000} m free</dd></div></dl><p>{policy.changeReason}</p></article>)}</section>}
       </>}
 
       {tab === 'Overview' && summary && <><div className="admin-stats">
         {[['Trips', summary.rides, 'trips'], ['Completed', summary.completed, 'check'], ['Queued drivers', summary.queuedDrivers, 'queue'], ['Cash collected', money(summary.cashCollected), 'cash'], ['Driver net earnings', money(summary.driverNet), 'drivers'], ['Platform fees due', money(summary.platformDue), 'cash']].map(([label, value, icon]) => <AdminMetric key={label} label={label} value={value} icon={icon} />)}
       </div><p className="admin-notice">Cash amounts come from completed trips. Platform fees are recorded as due, not remitted. Electronic payments and settlement are not connected.</p></>}
       {tab === 'Profile' && <div className="admin-profile"><ProfileEditor /></div>}
+      {tab === 'Accounts' && <AdminAccounts onBusyChange={setMutationBusy} />}
       {tab === 'Reports' && <AdminReports terminals={terminals} />}
       {tab === 'Notifications' && <div className="admin-panel admin-notifications"><NotificationInbox result={notifications} /></div>}
     </main>

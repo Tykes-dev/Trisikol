@@ -36,9 +36,23 @@ public class AccountService {
         account.rename(name.strip());
         return View.of(accounts.saveAndFlush(account));
     }
-    public record View(Long id, String name, String mobile, Account.Role role) {
+    @Transactional
+    public void changePassword(String mobile, String currentPassword, String newPassword) {
+        var account = accounts.lockByMobile(mobile).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (currentPassword == null || currentPassword.getBytes(StandardCharsets.UTF_8).length > 72 || !passwords.matches(currentPassword, account.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Your current password is incorrect.");
+        }
+        if (newPassword == null || newPassword.length() < 12 || newPassword.getBytes(StandardCharsets.UTF_8).length > 72 ||
+                passwords.matches(newPassword, account.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a different password of at least 12 characters (maximum 72 UTF-8 bytes).");
+        }
+        account.resetPassword(passwords.encode(newPassword)); accounts.saveAndFlush(account);
+    }
+    public record View(Long id, String name, String mobile, Account.Role role, java.time.Instant avatarUpdatedAt,
+            String email, String pendingEmail, java.time.Instant emailVerifiedAt, boolean emailVerificationRequired, boolean passwordChangeRequired) {
         public static View of(Account account) {
-            return new View(account.getId(), account.getName(), account.getMobile(), account.getRole());
+            return new View(account.getId(), account.getName(), account.getMobile(), account.getRole(), account.getAvatarUpdatedAt(),
+                account.getVerifiedEmail(), account.getPendingEmail(), account.getEmailVerifiedAt(), account.isEmailVerificationRequired(), account.isPasswordChangeRequired());
         }
     }
 }

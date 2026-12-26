@@ -16,7 +16,7 @@ public class CashEntry {
     CashEntry(Ride ride, FareQuote quote) {
         rideId = ride.id; driverId = ride.driverId;
         cashCollected = quote.totalFare; driverNet = quote.matrixFare;
-        platformDue = quote.serviceFee; recordedAt = Instant.now();
+        platformDue = quote.serviceFee.add(quote.pickupFee); recordedAt = Instant.now();
     }
     public Long getRideId() { return rideId; }
     public BigDecimal getCashCollected() { return cashCollected; }

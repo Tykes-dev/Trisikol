@@ -16,6 +16,15 @@ export function catalogueLocations(terminals, search = '') {
     (!query || item.name.toLocaleLowerCase().includes(query)));
 }
 
+// A saved terminal is only a starting suggestion, never the device's location.
+// Explicit passenger choices must survive terminal changes and polling updates.
+export function passengerPickup(terminal, chosen) {
+  if (validPoint(chosen)) return chosen;
+  if (!terminal || !catalogueLocations([terminal]).length) return null;
+  return namedPoint({ lat: Number(terminal.latitude), lng: Number(terminal.longitude) },
+    `${terminal.name} — confirm pickup`);
+}
+
 export function quoteInput(pickup, dropoff, category, terminalId) {
   if (!validPoint(pickup) || !validPoint(dropoff)) return null;
   return { pickup: { lat: pickup.lat, lng: pickup.lng }, dropoff: { lat: dropoff.lat, lng: dropoff.lng },

@@ -78,10 +78,12 @@ public class AivenConnectionCheck {
         return environment;
     }
 
-    static List<String> backendCommand(Path jar) {
+    static List<String> backendCommand(Path jar) { return backendCommand(jar, false); }
+    static List<String> backendCommand(Path jar, boolean emailEnabled) {
         return List.of(Path.of(System.getProperty("java.home"), "bin", "java.exe").toString(),
             "-jar", jar.toAbsolutePath().toString(),
-            "--spring.config.location=classpath:/application.yml,classpath:/application-aiven-desktop.yml",
+            "--spring.config.location=classpath:/application.yml,classpath:/application-aiven-desktop.yml" +
+                (emailEnabled ? ",classpath:/application-email.yml" : ""),
             "--spring.profiles.active=aiven-desktop", "--server.address=127.0.0.1", "--server.port=8082",
             "--trisikol.recovery.local-outbox=false");
     }
@@ -139,7 +141,7 @@ public class AivenConnectionCheck {
             }
             if (ownerAction != null) {
                 var inputs = new HashMap<String, String>();
-                if ("reset-admin".equals(ownerAction)) {
+                if ("reset-admin".equals(ownerAction) || "delete-unused-passenger".equals(ownerAction)) {
                     inputs.put("mobile", System.getenv("TRISIKOL_OWNER_MOBILE"));
                     inputs.put("password", System.getenv("TRISIKOL_OWNER_NEW_PASSWORD"));
                 }
@@ -162,7 +164,7 @@ public class AivenConnectionCheck {
                 }
                 System.out.println("Preflight passed. Starting the application; Flyway WILL now apply pending migrations to Aiven trisikol.");
                 System.out.println("Desktop API: http://127.0.0.1:8082. Keep this terminal open; Ctrl+C stops it.");
-                var builder = new ProcessBuilder(backendCommand(backendJar)).inheritIO();
+                var builder = new ProcessBuilder(backendCommand(backendJar, Boolean.parseBoolean(System.getenv("TRISIKOL_EMAIL_ENABLED")))).inheritIO();
                 var environment = backendEnvironment(System.getenv(), settings, password, trustStore, storePassword);
                 builder.environment().clear(); builder.environment().putAll(environment);
                 environment.clear();
@@ -252,6 +254,11 @@ public class AivenConnectionCheck {
         var command = backendCommand(Path.of("app.jar"));
         if (!command.contains("--spring.profiles.active=aiven-desktop") || !command.contains("--server.address=127.0.0.1")
                 || !command.contains("--server.port=8082") || command.toString().contains("synthetic-")) throw new AssertionError(); checks++;
+        if (command.toString().contains("application-email.yml")) throw new AssertionError("Email must be opt-in"); checks++;
+        var emailCommand = backendCommand(Path.of("app.jar"), true);
+        if (!emailCommand.contains("--spring.config.location=classpath:/application.yml,classpath:/application-aiven-desktop.yml,classpath:/application-email.yml") ||
+            !emailCommand.contains("--spring.profiles.active=aiven-desktop") || emailCommand.toString().contains("SMTP_PASSWORD"))
+            throw new AssertionError("Email config must retain the verified database profile without credential arguments"); checks++;
         if (!failure(new SQLException("SECRET", "08001", new java.net.UnknownHostException("SECRET"))).contains("hostname could not be resolved")) throw new AssertionError(); checks++;
         if (!failure(new SQLException("SECRET", "08001", new java.net.ConnectException("SECRET"))).contains("port could not be reached")) throw new AssertionError(); checks++;
         if (!failure(new SQLException("SECRET", "08001", new java.net.SocketTimeoutException("SECRET"))).contains("timed out")) throw new AssertionError(); checks++;
@@ -276,7 +283,7 @@ public class AivenConnectionCheck {
             Path backendJar = Arrays.asList(args).contains("--start-backend")
                 ? Path.of(System.getenv("TRISIKOL_AIVEN_CHECK_BACKEND_JAR")) : null;
             String ownerAction = Arrays.asList(args).contains("--owner-operation") ? System.getenv("TRISIKOL_OWNER_ACTION") : null;
-            if (Arrays.asList(args).contains("--owner-operation") && !Set.of("list-admins", "reset-admin", "setup-test-users", "reset-test-passwords").contains(ownerAction == null ? "" : ownerAction)) {
+            if (Arrays.asList(args).contains("--owner-operation") && !Set.of("list-admins", "reset-admin", "setup-test-users", "reset-test-passwords", "delete-unused-passenger").contains(ownerAction == null ? "" : ownerAction)) {
                 throw new IllegalArgumentException("Choose a supported owner account operation.");
             }
             if (backendJar != null && ownerAction != null) throw new IllegalArgumentException("Run owner maintenance separately from backend startup.");
