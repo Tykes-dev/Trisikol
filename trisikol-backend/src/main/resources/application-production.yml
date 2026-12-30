@@ -3,26 +3,15 @@ spring:
   config:
     import: classpath:application-email.yml
   datasource:
-    url: jdbc:mysql://${DB_HOST}:${DB_PORT}/${DB_NAME}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:postgresql://${NEON_HOST}:5432/${NEON_DATABASE}?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory&connectTimeout=15&socketTimeout=30
+    username: ${NEON_ROLE}
+    password: ${NEON_PASSWORD}
+    driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 3
-      minimum-idle: 1
-      data-source-properties:
-        sslMode: VERIFY_IDENTITY
-        trustCertificateKeyStoreUrl: ${TRISIKOL_AIVEN_TRUSTSTORE_URL}
-        trustCertificateKeyStoreType: PKCS12
-        trustCertificateKeyStorePassword: ${TRISIKOL_AIVEN_TRUSTSTORE_PASSWORD}
-        fallbackToSystemTrustStore: false
-        allowPublicKeyRetrieval: false
-        paranoid: true
-        connectTimeout: 10000
-        socketTimeout: 15000
-        connectionTimeZone: UTC
-        forceConnectionTimeZoneToSession: true
+      minimum-idle: 0
   flyway:
+    locations: classpath:db/postgresql
     clean-disabled: true
     baseline-on-migrate: false
 server:

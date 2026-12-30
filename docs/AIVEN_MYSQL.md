@@ -1,5 +1,7 @@
 # Aiven MySQL setup and desktop application testing
 
+The Aiven MySQL free tier was retired. TrisiKol now uses [Neon Free for the combined preview](NEON_SETUP.md). This guide describes the legacy Aiven tools.
+
 The first stage checks credentials and verified TLS before running any application
 migrations. It does not start Spring Boot, modify the existing H2 database, copy
 accounts, write cash records, or publish a deployment. Hosting and migration

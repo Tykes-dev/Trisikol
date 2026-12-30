@@ -17,9 +17,8 @@ class ProductionEnvironmentGuardTests {
         // Main application.yml is shadowed by test resources, so specify ddl mode explicitly below.
         env.getPropertySources().addFirst(new PropertiesPropertySource("yaml", yaml.getObject()));
         var settings = new HashMap<String, Object>(Map.of(
-            "DB_HOST", "mysql.example.test", "DB_PORT", "27187", "DB_NAME", "trisikol", "DB_USERNAME", "synthetic",
-            "DB_PASSWORD", "synthetic-only", "TRISIKOL_AIVEN_TRUSTSTORE_URL", "file:/synthetic.p12",
-            "TRISIKOL_AIVEN_TRUSTSTORE_PASSWORD", "certificate-only", "TRISIKOL_PUBLIC_BASE_URL", "https://trisikol.example.test",
+            "NEON_HOST", "ep-fixture.us-east-2.aws.neon.tech", "NEON_DATABASE", "trisikol", "NEON_ROLE", "synthetic",
+            "NEON_PASSWORD", "synthetic-only", "TRISIKOL_PUBLIC_BASE_URL", "https://trisikol.example.test",
             "trisikol.email.enabled", "false"));
         settings.putAll(overrides);
         env.getPropertySources().addFirst(new MapPropertySource("synthetic", settings));
@@ -34,7 +33,7 @@ class ProductionEnvironmentGuardTests {
         assertEquals("cookie", env.getProperty("server.servlet.session.tracking-modes"));
     }
     @Test void missingCredentialsAndInvalidDatabaseInputsFailClosed() {
-        for (var entry : Map.of("DB_PASSWORD", "", "DB_HOST", "host?sslMode=DISABLED", "DB_NAME", "db?sslMode=DISABLED", "DB_PORT", "70000").entrySet()) {
+        for (var entry : Map.of("NEON_PASSWORD", "", "NEON_HOST", "ep-fixture-pooler.us-east-2.aws.neon.tech", "NEON_DATABASE", "db?sslmode=disable").entrySet()) {
             assertThrows(IllegalStateException.class, () -> check(environment(Map.of(entry.getKey(), entry.getValue()))));
         }
     }
@@ -46,7 +45,7 @@ class ProductionEnvironmentGuardTests {
     @Test void insecureOverridesAndDestructiveMigrationsAreRejected() {
         for (var entry : Map.of("server.servlet.session.cookie.secure", "false", "server.servlet.session.cookie.http-only", "false",
             "trisikol.recovery.local-outbox", "true", "spring.flyway.clean-disabled", "false", "spring.flyway.baseline-on-migrate", "true",
-            "spring.datasource.hikari.data-source-properties.sslMode", "REQUIRED", "spring.jpa.hibernate.ddl-auto", "update").entrySet()) {
+            "spring.datasource.url", "jdbc:postgresql://localhost/db?sslmode=disable", "spring.jpa.hibernate.ddl-auto", "update").entrySet()) {
             assertThrows(IllegalStateException.class, () -> check(environment(Map.of(entry.getKey(), entry.getValue()))));
         }
     }

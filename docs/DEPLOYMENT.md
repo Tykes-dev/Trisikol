@@ -1,16 +1,16 @@
-# Portfolio deployment: Vercel frontend + Java API + Aiven
+# Portfolio deployment: Vercel frontend + Java API + Neon
 
 ## Status
 
 Prepared, not deployed. No provider subscription, deployment, cloud migration or real email was performed during preparation. Local Windows launchers remain development tools.
 
-Phone/QR -> HTTPS Vercel frontend -> `/api/*` proxy -> HTTPS Java API -> verified TLS -> Aiven. Only the backend talks to Gmail. Browser API calls remain relative to `/api`, preserving first-party cookie sessions and CSRF. Do not point `VITE_API_BASE_URL` at a separate API domain or add permissive CORS as a shortcut.
+Phone/QR -> HTTPS Vercel frontend -> `/api/*` proxy -> HTTPS Java API -> verified TLS -> Neon PostgreSQL. Only the backend talks to Gmail. Browser API calls remain relative to `/api`, preserving first-party cookie sessions and CSRF. Do not point `VITE_API_BASE_URL` at a separate API domain or add permissive CORS as a shortcut.
 
 ## Before publishing
 
-- Rotate the Aiven database password previously shared; replace backend secrets, never source. Where supported use a schema-restricted application user rather than broad admin privileges. Startup needs migration permissions.
+- Configure the direct Neon endpoint and store its credentials in the backend host's secret settings. Where supported use a schema-restricted application user rather than broad admin privileges. Startup needs migration permissions.
 - Review pending tracked and untracked files. Run `node scripts/check-release-secrets.mjs`, then review `git diff --cached` before committing. Pattern scans do not cover every secret or Git history; ignore rules alone prove nothing.
-- Confirm Aiven is Running, take a backup with supported provider tools and inspect pending migrations. Startup applies additive Flyway migrations, not a clean/reset or H2 copy. Rolling back a jar does not undo migrations.
+- Confirm Neon is reachable, back up existing data and inspect pending migrations. Startup applies additive Flyway migrations, not a clean/reset or H2 copy. Rolling back a jar does not undo migrations.
 - Confirm real email verification/recovery using your own mailbox. Configuration availability does not prove delivery. Keep real personal/payment data out of the portfolio. Fares remain placeholders, not evidence of LGU/TODA approval.
 
 ## Backend hosting
@@ -25,13 +25,13 @@ docker build -t trisikol-api .
 
 The multi-stage image copies main sources only, excludes desktop configuration from its context, runs non-root and includes no test fixtures, local database or secret files. It skips tests because test sources are excluded: run the regression suite separately first. Never pass passwords as build arguments.
 
-Use [backend.env.example](../deployment/backend.env.example) for setting names; enter real values only in the **backend host's secret settings**. Supply the Aiven CA using a mounted file (`AIVEN_CA_FILE`) or multiline backend secret (`AIVEN_CA_PEM`). The entrypoint creates a private temporary certificate-only PKCS12 truststore without printing credentials or interactive prompts.
+Use [backend.env.example](../deployment/backend.env.example) for setting names; enter real values only in the **backend host's secret settings**. The Java driver validates the server certificate and hostname using the JVM trust store.
 
 The `production` profile binds `0.0.0.0:$PORT`, uses a maximum of three database connections, secure HttpOnly host-only SameSite=Lax cookies, cookie-only session tracking and clean-disabled/non-baselining Flyway. A pre-context guard rejects missing credentials, unsafe JDBC/TLS overrides, insecure cookies, non-HTTPS email origins, local recovery outbox and mixed desktop profiles before migration. Do not override these using ad-hoc `SPRING_*` settings.
 
 Set the host readiness path to `/api/health`. It executes `SELECT 1`, returns only `UP` or generic `DOWN`/503 and exposes no schema/exception details. Protect availability with provider-level request limits. Use HTTPS at the host's edge.
 
-Use one API instance initially: sessions, rate limits and email budgets/queue are process-local. Restarts sign users out and can lose queued mail, while account/trip records remain in MySQL. Shared sessions/limits and durable email delivery are later production work.
+Use one API instance initially: sessions, rate limits and email budgets/queue are process-local. Restarts sign users out and can lose queued mail, while account/trip records remain in PostgreSQL. Shared sessions/limits and durable email delivery are later production work.
 
 Forwarded headers remain disabled until the selected host's proxy trust configuration is known. Do not trust arbitrary client `X-Forwarded-For` or all proxies. Visitors may otherwise share an edge IP for IP limits; configure and test the trusted proxy chain before opening access broadly. Do not weaken rate limiting to hide the problem.
 
@@ -66,7 +66,7 @@ Vercel config sets API/CDN no-store policies, blocks framing, prevents MIME snif
 2. Check `/api/health` through Vercel returns JSON `UP`, not cached HTML. Inspect cookies: Secure, HttpOnly, SameSite=Lax, no backend Domain. Verify login, refresh, CSRF and logout/session invalidation.
 3. Register a disposable passenger using your mailbox. Booking is blocked until verified. Receive/confirm email; test recovery, expiry/reuse rejection and old-session revocation. Never log/share bearer links.
 4. Using separate devices/sessions, test booking -> driver acceptance/location -> completion -> cash -> rating/skip -> map reset. Check receipts, pickup/platform fees and admin exports. Confirm no duplicate fees/completion.
-5. Restart API and verify persisted Aiven data remains. Test mobile menus, avatar/profile changes, geolocation and notification sounds on a physical phone. Browser audio may require interaction.
+5. Restart API and verify persisted Neon data remains. Test mobile menus, avatar/profile changes, geolocation and notification sounds on a physical phone. Browser audio may require interaction.
 6. Test actual proxy rate limits, cold starts, SMTP delivery and routing failures. Public OSRM/map tiles are external dependencies, not a commercial transport SLA.
 7. Only then generate a QR for the public frontend URL. Include a portfolio-demo disclaimer and disposable non-admin role accounts; never publish admin/database credentials.
 

@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${NEON_HOST}:5432/${NEON_DATABASE}?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory&connectTimeout=15&socketTimeout=30
+    username: ${NEON_ROLE}
+    password: ${NEON_PASSWORD}
+    hikari:
+      maximum-pool-size: 3
+      minimum-idle: 0
+  flyway:
+    locations: classpath:db/postgresql
+    clean-disabled: true
+    baseline-on-migrate: false
+server:
+  address: 127.0.0.1
+  port: 8082
+  servlet:
+    session:
+      cookie:
+        secure: false
+trisikol:
+  preview:
+    neon: true
+  dispatch:
+    require-location: false
+  recovery:
+    local-outbox: false

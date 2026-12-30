@@ -14,9 +14,9 @@ import org.springframework.web.multipart.MultipartFile;
 @Service @Transactional
 public class AccountAvatarService {
     private final AccountRepository accounts;
-    private final AccountAvatarRepository avatars;
-    public AccountAvatarService(AccountRepository accounts, AccountAvatarRepository avatars) {
-        this.accounts = accounts; this.avatars = avatars;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    public AccountAvatarService(AccountRepository accounts, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.accounts = accounts; this.jdbc = jdbc;
     }
     static byte[] normalize(MultipartFile file) {
         if (file == null || file.isEmpty() || file.getSize() > 524288) throw bad();
@@ -50,19 +50,22 @@ public class AccountAvatarService {
     public AccountService.View save(String mobile, MultipartFile file) {
         byte[] image = normalize(file);
         var account = accounts.lockByMobile(mobile).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        var avatar = avatars.findById(account.getId()).orElseGet(AccountAvatar::new);
-        avatar.accountId = account.getId(); avatar.imageData = image; avatars.saveAndFlush(avatar);
+        if (jdbc.update("UPDATE account_avatars SET image_data = ? WHERE account_id = ?", image, account.getId()) == 0) {
+            jdbc.update("INSERT INTO account_avatars (account_id, image_data) VALUES (?, ?)", account.getId(), image);
+        }
         account.avatarChanged(Instant.now()); return AccountService.View.of(accounts.saveAndFlush(account));
     }
     public AccountService.View remove(String mobile) {
         var account = accounts.lockByMobile(mobile).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        avatars.deleteById(account.getId()); account.avatarChanged(null);
+        jdbc.update("DELETE FROM account_avatars WHERE account_id = ?", account.getId()); account.avatarChanged(null);
         return AccountService.View.of(accounts.saveAndFlush(account));
     }
     @Transactional(readOnly = true)
     public byte[] get(String mobile) {
         var account = accounts.findByMobile(mobile).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        return avatars.findById(account.getId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).imageData;
+        return jdbc.query("SELECT image_data FROM account_avatars WHERE account_id = ?",
+                (rows, index) -> rows.getBytes(1), account.getId()).stream().findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
     private static ResponseStatusException bad() {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use a valid JPEG or PNG, at most 512 KB and 2048 × 2048 pixels.");

@@ -14,17 +14,19 @@ class DatabaseContractTests {
     private static final AtomicInteger next=new AtomicInteger(1000);
     @BeforeEach void connect() throws Exception {
         String input=System.getenv("TRISIKOL_CONTRACT_URL"),url,user,password;
+        boolean postgres = input != null && input.startsWith("jdbc:postgresql:");
         if(input==null||input.isBlank()) {
             url="jdbc:h2:mem:db-contract-"+UUID.randomUUID()+";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";user="sa";password="";
         } else {
-            if(!input.matches("jdbc:mysql://127\\.0\\.0\\.1:[0-9]{1,5}/trisikol_contract_[a-f0-9]{12}"))
+            if(!input.matches("jdbc:(mysql|postgresql)://127\\.0\\.0\\.1:[0-9]{1,5}/trisikol_contract_[a-f0-9]{12}"))
                 throw new IllegalArgumentException("Contracts refuse non-loopback or non-disposable databases.");
             user=System.getenv("TRISIKOL_CONTRACT_USER");password=System.getenv("TRISIKOL_CONTRACT_PASSWORD");
-            if(!"trisikol_test".equals(user)||password==null||password.isBlank())throw new IllegalArgumentException("Use the disposable MySQL test runner.");
+            if(!"trisikol_test".equals(user)||password==null||password.isBlank())throw new IllegalArgumentException("Use the disposable database test runner.");
             // Test-only loopback container, never the production datasource or Aiven.
-            url=input+"?sslMode=DISABLED&allowPublicKeyRetrieval=true";
+            url=input+(postgres ? "?sslmode=disable" : "?sslMode=DISABLED&allowPublicKeyRetrieval=true");
         }
-        migrations=Flyway.configure().dataSource(url,user,password).cleanDisabled(true).baselineOnMigrate(false).loggers("slf4j").load();
+        migrations=Flyway.configure().dataSource(url,user,password).locations(postgres ? "classpath:db/postgresql" : "classpath:db/migration")
+                .cleanDisabled(true).baselineOnMigrate(false).loggers("slf4j").load();
         migrations.migrate();
         db=DriverManager.getConnection(url,user,password);
     }

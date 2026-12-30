@@ -2,29 +2,7 @@
 
 ## Start here
 
-The [Spring Boot/MySQL acceptance report](MYSQL_BOOT_ACCEPTANCE.md) records the latest automated baseline: Spring Boot 4.2.1, 151 local regression tests and 33 disposable MySQL checks passed. The real Aiven preview still needs startup with private credentials; these results do not replace this manual checklist or prove SMTP inbox delivery.
-
-The code is ready for a manual local acceptance test; that does not mean the flows have passed your review or that public deployment is ready. Restart the old backend so you test the latest build, not a stale server. No cloud accounts/trips were changed while preparing this checklist.
-
-1. Keep Aiven Running. Stop the old backend with Ctrl+C in its terminal.
-2. From the workspace root, run `Start-TrisiKol.cmd -EnableEmail`. Enter the dedicated sender address, hidden Gmail **app password**, then Aiven **database password** privately. Startup builds and may apply pending additive migrations. Keep this terminal open.
-3. In a second PowerShell window, run:
-
-   ```powershell
-   .\scripts\test-preview-readiness.ps1 -RequireEmail
-   ```
-
-   Expect `ReadyForManualRoleTest: True` and `EmailConfigured: True`. The command makes read-only checks; it does not sign in, inspect passwords, send mail or create trips. It verifies database health, frontend/API proxy, CSRF, page HTML and current email endpoints—not actual account permissions or inbox delivery. Failure should be fixed before running the checklist.
-4. Open `http://127.0.0.1:5176/login` in **three separate cookie sessions**, for example Chrome, Edge and an Opera private window. Three normal tabs share a login and are not three roles. Keep the same `127.0.0.1` hostname across all sessions.
-5. Sign in using the managed test accounts and the latest passwords you kept privately:
-
-   | Role | Mobile |
-   | --- | --- |
-   | Admin | 09990000011 |
-   | Driver | 09990000012 |
-   | Passenger | 09990000013 |
-
-   If missing, use `scripts/manage-aiven-accounts.ps1 -Action SetupTestUsers`. If you forgot their app passwords, use `-Action ResetTestPasswords`. These are owner operations that create/rotate only managed accounts and require their own confirmation; they are not run by this checklist. Neither password is your Gmail/Aiven password.
+Follow the [Neon setup guide](NEON_SETUP.md) to start the preview, create synthetic role accounts and check readiness. Open `http://127.0.0.1:5176/login` in three separate browser sessions for the admin, driver and passenger.
 
 ## Test in this order
 
@@ -54,7 +32,7 @@ Changing fare settings affects future quotes. Test policy revision on a separate
 - Rename profile/upload a small JPEG/PNG, refresh and check persistence. Wrong current password or unsupported/oversized photo should fail without overwriting the old details. Role/mobile changes are not ordinary profile-edit actions.
 - Open `/admin` from a passenger session: it must not grant admin capabilities. Check logout blocks protected data; do not treat a visible HTML route alone as permission.
 - Disconnect while reviewing a quote: confirmation must disable. Reconnect and refresh saved trips before retrying an uncertain submission. Do not assume a failed network response means no booking was saved.
-- Restart the backend, sign in again and check completed trip/receipt/report/profile persistence. A restart invalidates in-memory sessions and can lose queued email, not MySQL records.
+- Restart the backend, sign in again and check completed trip/receipt/report/profile persistence. A restart invalidates in-memory sessions and can lose queued email, while PostgreSQL retains saved records.
 
 ## Mobile and deployment boundary
 
