@@ -7,6 +7,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const names = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
 const patterns = [
   ['Aiven credential', /AVNS_[A-Za-z0-9]{16,}/],
+  ['Neon API key', /napi_[A-Za-z0-9_-]{20,}/],
   ['GitHub token', /(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/],
   ['Google API key', /AIza[A-Za-z0-9_-]{30,}/],
   ['AWS access key', /(?:AKIA|ASIA)[A-Z0-9]{16}/],

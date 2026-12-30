@@ -205,6 +205,8 @@ The desktop launcher supplies its connection and certificate settings through th
 
 ## Testing
 
+[GitHub CI](docs/CI.md) defines two pull request checks for `main`: **Frontend checks** and **Backend checks**. See the guide for what each job runs and how to require both before merging.
+
 ### Latest recorded verification
 
 | Check | Recorded result |
