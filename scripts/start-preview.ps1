@@ -2,6 +2,7 @@ param(
     [switch]$CheckOnly,
     [switch]$NoBrowser,
     [switch]$EnableEmail,
+    [switch]$BootstrapAdmin,
     [string]$PublicBaseUrl = 'http://127.0.0.1:5176'
 )
 $ErrorActionPreference = 'Stop'
@@ -26,7 +27,9 @@ function Test-PreviewApi([string]$Url) {
         $taskResponse = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 3
         $taskToken = $taskResponse.Content | ConvertFrom-Json
         if ($taskResponse.StatusCode -ne 200 -or $taskToken.headerName -ne 'X-CSRF-TOKEN' -or [string]::IsNullOrWhiteSpace($taskToken.token)) { return $false }
-        $taskHealth = (Invoke-WebRequest -Uri ($Url -replace '/auth/csrf$', '/health') -UseBasicParsing -TimeoutSec 3).Content | ConvertFrom-Json
+        $taskHealthResponse = Invoke-WebRequest -Uri ($Url -replace '/auth/csrf$', '/health') -UseBasicParsing -TimeoutSec 3
+        if ($taskHealthResponse.Headers['X-TrisiKol-Preview'] -ne 'neon') { return $false }
+        $taskHealth = $taskHealthResponse.Content | ConvertFrom-Json
         $taskEmail = (Invoke-WebRequest -Uri ($Url -replace '/csrf$', '/email-info') -UseBasicParsing -TimeoutSec 3).Content | ConvertFrom-Json
         return $taskHealth.status -eq 'UP' -and $null -ne $taskEmail.available -and $null -ne $taskEmail.registrationRequiresEmail
     } catch { return $false }
@@ -46,10 +49,11 @@ function Start-PreviewBrowserWatcher {
                 $api = Invoke-WebRequest 'http://127.0.0.1:8082/api/auth/csrf' -UseBasicParsing -TimeoutSec 3
                 $page = Invoke-WebRequest 'http://127.0.0.1:5176/login' -UseBasicParsing -TimeoutSec 3
                 $proxy = Invoke-WebRequest 'http://127.0.0.1:5176/api/auth/csrf' -UseBasicParsing -TimeoutSec 3
-                $health = (Invoke-WebRequest 'http://127.0.0.1:5176/api/health' -UseBasicParsing -TimeoutSec 3).Content | ConvertFrom-Json
+                $healthResponse = Invoke-WebRequest 'http://127.0.0.1:5176/api/health' -UseBasicParsing -TimeoutSec 3
+                $health = $healthResponse.Content | ConvertFrom-Json
                 $email = (Invoke-WebRequest 'http://127.0.0.1:5176/api/auth/email-info' -UseBasicParsing -TimeoutSec 3).Content | ConvertFrom-Json
                 $token = $proxy.Content | ConvertFrom-Json
-                if ($api.StatusCode -eq 200 -and $page.StatusCode -eq 200 -and $page.Content -match '<title>TrisiKol</title>' -and $token.headerName -eq 'X-CSRF-TOKEN' -and $token.token -and $health.status -eq 'UP' -and $null -ne $email.available) {
+                if ($api.StatusCode -eq 200 -and $page.StatusCode -eq 200 -and $page.Content -match '<title>TrisiKol</title>' -and $token.headerName -eq 'X-CSRF-TOKEN' -and $token.token -and $health.status -eq 'UP' -and $healthResponse.Headers['X-TrisiKol-Preview'] -eq 'neon' -and $null -ne $email.available) {
                     Start-Process 'http://127.0.0.1:5176/login'
                     return
                 }
@@ -68,14 +72,15 @@ function Stop-OwnedPreviewWeb($Process) {
 }
 
 try {
-    Write-Host 'TrisiKol - local browser preview using Aiven MySQL'
-    Write-Host 'This is NOT public hosting. No password is saved by this launcher.'
+    Write-Host 'TrisiKol - local browser preview using Neon PostgreSQL'
+    Write-Host 'This preview runs locally. The launcher uses the private Neon environment file when available.'
     $taskApiReady = Test-PreviewApi $taskApiUrl
     $taskWebReady = Test-PreviewWeb
     if ($CheckOnly) {
         [pscustomobject]@{ BackendReady=$taskApiReady; FrontendReady=$taskWebReady; BrowserUrl=$taskWebUrl }
         return
     }
+    if ($BootstrapAdmin -and $taskApiReady) { throw 'Stop the current backend before first-admin setup.' }
     if ($EnableEmail -and $taskApiReady) {
         try { $taskEmailInfo = Invoke-RestMethod 'http://127.0.0.1:8082/api/auth/email-info' -TimeoutSec 3 }
         catch { throw 'Cannot confirm email configuration on the running backend. Stop its terminal with Ctrl+C and rerun this launcher with -EnableEmail. No process was stopped.' }
@@ -89,9 +94,6 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $taskRoot 'trisikol-web/node_modules') -PathType Container)) { throw 'Frontend dependencies are missing. Run npm ci inside trisikol-web first.' }
     if (-not $taskApiReady) {
         if (Test-PreviewPort 8082) { throw 'Port 8082 is occupied by an older/unhealthy API or another service. Stop the OLD backend terminal with Ctrl+C, then rerun this launcher to rebuild the latest code. No process was stopped.' }
-        foreach ($taskPrivateFile in @('secrets/aiven-connection.json','secrets/aiven-ca.pem')) {
-            if (-not (Test-Path -LiteralPath (Join-Path $taskRoot $taskPrivateFile) -PathType Leaf)) { throw "Missing $taskPrivateFile. Complete private Aiven setup first." }
-        }
         # An existing frontend can be reused while its API is offline, but do not
         # hijack an unrelated listener or terminate any existing service.
         $taskWebListening = Test-PreviewPort 5176
@@ -120,10 +122,10 @@ try {
         }
         if (-not $NoBrowser) { $taskBrowserJob = Start-PreviewBrowserWatcher }
         Write-Host 'Starting backend IN THIS WINDOW. Build output and the password prompt will appear below.'
-        Write-Host 'Enter the Aiven DATABASE password at the prompt below (typed characters are hidden). This is not your app login password.'
-        Write-Host 'Aiven must be Running. TLS validation and pending migrations run during normal startup.'
+        Write-Host 'If Neon credentials are not linked locally, enter the direct settings at the prompts.'
+        Write-Host 'Flyway applies any pending PostgreSQL migrations during startup.'
         Write-Host 'The browser opens after both services are ready. Keep this window open; Ctrl+C stops this run.'
-        & (Join-Path $PSScriptRoot 'start-aiven-backend.ps1') -EnableEmail:$EnableEmail -PublicBaseUrl $PublicBaseUrl
+        & (Join-Path $PSScriptRoot 'start-neon-backend.ps1') -EnableEmail:$EnableEmail -BootstrapAdmin:$BootstrapAdmin -PublicBaseUrl $PublicBaseUrl
         return
     } else { Write-Host 'Using the already-running TrisiKol API on port 8082.' }
     # An existing frontend may have been unhealthy only because its API was stopped.

@@ -7,7 +7,7 @@ results and remaining release checks are in
 
 ## Current local acceptance test
 
-Use [the ordered passenger/driver/admin QA checklist](MANUAL_ROLE_QA.md) for the Aiven-backed preview on **5176**. Run `Start-TrisiKol.cmd -EnableEmail`, then `scripts/test-preview-readiness.ps1 -RequireEmail` after startup. Older local-H2 startup instructions and dated evidence below are historical/alternative setups, not the current cloud-preview command.
+Use the [Neon setup guide](NEON_SETUP.md) to start the preview on **5176**, then follow the [passenger/driver/admin QA checklist](MANUAL_ROLE_QA.md). Historical Aiven guides describe the previous provider.
 
 Current cloud workflow, mobile picker and loading checks are documented in
 [Cloud E2E and mobile](CLOUD_E2E_AND_MOBILE.md). Full multi-role Aiven restart
@@ -132,16 +132,14 @@ From the workspace root:
 In another terminal:
 
 ```powershell
-cd trisikol-web
-$env:TRISIKOL_DEV_API_TARGET='http://127.0.0.1:8081'
-npm run dev -- --host 127.0.0.1 --port 5175 --strictPort
+.\scripts\start-local-test-web.ps1
 ```
 
 The explicit test launcher uses only `data/ui-tests/trisikol`, on loopback port
 8081, and test-classpath code that is excluded from the production jar. It seeds
-admin `09170009001` and passenger `09170009002`, with test-only password
-`UI-test-only-password-2026!`. Do not use these credentials for the normal app.
-Create driver `09170009003` in the admin UI if it does not already exist.
+admin `09170009001`, passenger `09170009002`, and driver `09170009003`,
+using the test password you choose at startup. Configure the driver's
+vehicle and terminal in the admin UI before joining the queue.
 An existing test database is retained, so repeated tests add history rather than
 resetting it. Test routing always returns 1.956 km and a simplified fixture line;
 it is not a real road route. Normal startup uses OSRM.

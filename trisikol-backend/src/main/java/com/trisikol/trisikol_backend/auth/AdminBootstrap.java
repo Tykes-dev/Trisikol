@@ -20,13 +20,13 @@ public class AdminBootstrap implements ApplicationRunner {
         if (mobile.isBlank() && password.isBlank()) return;
         if (repository.existsByRole(Account.Role.ADMIN)) {
             log.warn("Admin bootstrap SKIPPED: an administrator already exists. The supplied password was NOT applied. " +
-                "Use scripts/manage-aiven-accounts.ps1 -Action ListAdmins or -Action ResetAdmin for owner recovery.");
+                "Sign in with your existing administrator account or use its verified email recovery.");
             return;
         }
         if (mobile.isBlank() || password.isBlank()) {
             throw new IllegalStateException("First-admin setup requires both a mobile and an app password. Neither credential was logged.");
         }
         accounts.create("Administrator", mobile, password, Account.Role.ADMIN);
-        log.info("First administrator CREATED. Sign in with the app credentials entered at the bootstrap prompts, not the Aiven database password.");
+        log.info("First administrator CREATED. Sign in with the app credentials entered at the bootstrap prompts.");
     }
 }

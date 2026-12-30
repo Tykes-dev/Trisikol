@@ -1,5 +1,7 @@
 # Database blueprint and test plan
 
+The current Neon profile uses the PostgreSQL migrations in `db/postgresql`. The relationship diagram also applies to PostgreSQL. See [Neon setup](NEON_SETUP.md) for the PostgreSQL test runner and its results. The MySQL sections below record the earlier validation.
+
 This describes the schema through Flyway V14. It is a review and testing guide, not evidence that the latest migrations have run in Aiven. Never reset a real database to make a test pass.
 
 ## Relationships

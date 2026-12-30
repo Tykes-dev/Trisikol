@@ -19,6 +19,7 @@ public class UiTestServer {
                 "--spring.datasource.username=sa", "--spring.datasource.password=",
                 "--spring.jpa.hibernate.ddl-auto=validate", "--server.servlet.session.cookie.secure=false",
                 "--trisikol.dispatch.require-location=false",
+                "--trisikol.email.enabled=false",
                 "--trisikol.recovery.local-outbox=true", "--trisikol.recovery.outbox-path=data/ui-tests/password-reset-outbox",
                 "--TRISIKOL_ADMIN_MOBILE=", "--TRISIKOL_ADMIN_PASSWORD=");
     }
@@ -32,15 +33,23 @@ public class UiTestServer {
         @Bean ApplicationRunner fixtureAccounts(AccountRepository repository, AccountService accounts) {
             return args -> {
                 if (repository.findByMobile("09170009001").isEmpty()) {
-                    accounts.create("UI Test Administrator", "09170009001", "UI-test-only-password-2026!", Account.Role.ADMIN);
+                    accounts.create("UI Test Administrator", "09170009001", fixturePassword(), Account.Role.ADMIN);
                 }
                 if (repository.findByMobile("09170009002").isEmpty()) {
-                    accounts.create("UI Test Passenger", "09170009002", "UI-test-only-password-2026!", Account.Role.PASSENGER);
+                    accounts.create("UI Test Passenger", "09170009002", fixturePassword(), Account.Role.PASSENGER);
                 }
                 if (repository.findByMobile("09170009003").isEmpty()) {
-                    accounts.create("UI Test Driver", "09170009003", "UI-test-only-password-2026!", Account.Role.DRIVER);
+                    accounts.create("UI Test Driver", "09170009003", fixturePassword(), Account.Role.DRIVER);
                 }
             };
+        }
+
+        private static String fixturePassword() {
+            String password = System.getenv("TRISIKOL_UI_FIXTURE_PASSWORD");
+            if (password == null || password.isBlank()) {
+                throw new IllegalStateException("Set TRISIKOL_UI_FIXTURE_PASSWORD privately to create missing local fixture accounts.");
+            }
+            return password;
         }
     }
 }

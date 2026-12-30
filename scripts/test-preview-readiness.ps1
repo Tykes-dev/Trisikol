@@ -6,6 +6,7 @@ function Read-PreviewJson([string]$Url) {
     try {
         $taskResponse = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 5
         if ($taskResponse.StatusCode -ne 200) { return $null }
+        if ($Url.EndsWith('/health') -and $taskResponse.Headers['X-TrisiKol-Preview'] -ne 'neon') { return $null }
         return ($taskResponse.Content | ConvertFrom-Json)
     } catch { return $null }
 }
@@ -39,8 +40,8 @@ $taskEmailConfigured = $taskCurrent -and $taskEmail.available -eq $true -and $ta
 }
 Write-Host 'Readiness is not a passed role-flow test, account check or proof of email delivery. No records or emails were created.'
 if (-not $taskReady) {
-    Write-Host 'Stop the old backend terminal using Ctrl+C, then run .\Start-TrisiKol.cmd -EnableEmail and enter credentials privately.'
-    Write-Host 'Aiven must be Running. Recheck after startup; do not stop an unrelated port owner.'
+    Write-Host 'Stop the old TrisiKol backend with Ctrl+C, then run .\Start-TrisiKol.cmd and enter your Neon credentials privately.'
+    Write-Host 'Check the Neon connection settings and recheck after startup.'
     exit 1
 }
 if ($RequireEmail -and -not $taskEmailConfigured) {

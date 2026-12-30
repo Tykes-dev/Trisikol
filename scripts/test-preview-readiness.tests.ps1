@@ -5,6 +5,7 @@ $taskCases = @(
     @{ Name='healthy-disabled'; Require=$false; Expected=0 },
     @{ Name='healthy-disabled'; Require=$true; Expected=1 },
     @{ Name='old-api'; Require=$false; Expected=1 },
+    @{ Name='old-provider'; Require=$false; Expected=1 },
     @{ Name='database-down'; Require=$false; Expected=1 },
     @{ Name='missing-csrf'; Require=$false; Expected=1 },
     @{ Name='frontend-down'; Require=$false; Expected=1 }
@@ -27,7 +28,8 @@ function Invoke-WebRequest {
         if ($taskScenario -eq 'frontend-down') { throw 'synthetic frontend failure' }
         $taskBody = '<title>TrisiKol</title>'
     }
-    return [pscustomobject]@{ StatusCode=200; Content=$taskBody }
+    $taskProvider = if ($taskScenario -eq 'old-provider') { 'aiven' } else { 'neon' }
+    return [pscustomobject]@{ StatusCode=200; Content=$taskBody; Headers=@{'X-TrisiKol-Preview'=$taskProvider} }
 }
 & '__TARGET__' __REQUIRE__
 '@
@@ -37,4 +39,4 @@ function Invoke-WebRequest {
     if ($LASTEXITCODE -ne $taskCase.Expected) { throw "Readiness test failed: $($taskCase.Name), require-email=$($taskCase.Require). Synthetic output withheld." }
     Write-Host "PASS $($taskCase.Name), require-email=$($taskCase.Require)"
 }
-Write-Host '7 readiness scenarios passed. No network, cloud database or email used.'
+Write-Host '8 readiness scenarios passed. No network, cloud database or email used.'

@@ -1,5 +1,7 @@
 # Double-click local preview
 
+**Current launcher:** The combined preview now uses Neon PostgreSQL. Follow the [Neon Free setup guide](NEON_SETUP.md) for first startup and credentials. The Aiven details below are retained as historical reference.
+
 Double-click `Start-TrisiKol.cmd` in the workspace root. It runs from its own folder regardless of where you opened it, reuses healthy services and opens `http://127.0.0.1:5176/login` in your default browser.
 
 This is the **combined frontend + backend launcher**. You do not need to run `start-aiven-backend.ps1` or `start-aiven-web.ps1` separately. From a stopped state, the launcher starts the frontend in the background, starts the backend in the same visible console, and opens the browser after both are ready. The private database password is still requested for local backend startup; it is not an application login or a prompt visitors should receive.
